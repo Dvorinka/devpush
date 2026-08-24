@@ -125,7 +125,7 @@ async def reset_storage(ctx, resource_id: str):
             await db.commit()
             logger.info(f"{log_prefix} Storage reset")
         except Exception as exc:
-            storage.status = "active"
+            storage.status = "error"
             storage.error = {
                 "stage": f"reset_{storage.type}",
                 "message": str(exc),

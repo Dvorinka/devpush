@@ -184,12 +184,15 @@ Notes:
 
 - `devpush_default`: public (Traefik, app, Loki).
 - `devpush_internal`: internal (DB, Redis, Docker proxy, Traefik file provider).
-- `devpush_runner`: runner network for deployed containers; Traefik and workers attach to route/probe.
+- `devpush_edge_<deployment-id>`: per-deployment edge network for Traefik routing and probes. Created on deployment start, cleaned up on container removal.
+- `devpush_workspace_<team-id>`: per-team workspace network for east/west traffic between a team's deployments. Monitor attaches on demand to probe.
+- `devpush_runner`: legacy runner network. Fallback for deployments created before edge/workspace networks.
 
 ## Observability
 
 - Logs: runner containers -> Loki; app queries `Loki /loki/api/v1/query_range` and streams via SSE.
 - Status: Redis Streams power SSE for project and deployment updates.
+- Reconciliation: an ARQ cron job (`reconcile_deployments_tick`) inspects Docker containers and updates `observed_*` fields on deployments. The `computed_status` property derives a user-facing status from observed and expected state. Changes emit `deployment_observed_update` events on Redis Streams.
 - Health: app `/health`; ARQ `--check`; Docker Compose healthchecks for services.
 
 ## Security
@@ -197,6 +200,7 @@ Notes:
 - Sessions: signed cookies with CSRF protection (no Redis session storage).
 - Secrets: Fernet encryption for env vars and tokens.
 - Docker: access via socket proxy with limited capabilities; runner containers run as non‑root with resource limits.
+- Network isolation: each deployment gets its own edge network (`devpush_edge_<id>`); same-team deployments share a workspace network (`devpush_workspace_<team-id>`). Lateral movement between deployments is prevented. Traefik attaches to edge networks via a reconciliation job that survives container restarts.
 
 ## Scaling
 
