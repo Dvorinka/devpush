@@ -309,22 +309,60 @@ async def start_deployment(ctx, deployment_id: str):
 
                 runner_image = deployment.image
                 if not runner_image:
-                    runner_slug = config.get("runner") or config.get("image")
-                    if not runner_slug:
-                        raise ValueError("Runner not set in deployment config.")
-                    registry_state = RegistryService(
-                        Path(settings.data_dir) / "registry"
-                    ).state
-                    runner_image = next(
-                        (
-                            runner.get("image")
-                            for runner in registry_state.runners
-                            if runner.get("slug") == runner_slug
-                        ),
-                        None,
-                    )
+                    # Advanced deployment: override image
+                    override_image = config.get("override_image")
+                    if override_image:
+                        runner_image = override_image
+                    else:
+                        runner_slug = config.get("runner") or config.get("image")
+                        if not runner_slug:
+                            raise ValueError("Runner not set in deployment config.")
+                        registry_state = RegistryService(
+                            Path(settings.data_dir) / "registry"
+                        ).state
+                        runner_image = next(
+                            (
+                                runner.get("image")
+                                for runner in registry_state.runners
+                                if runner.get("slug") == runner_slug
+                            ),
+                            None,
+                        )
                 if not runner_image:
                     raise ValueError("Runner image not found for deployment.")
+
+                # Advanced deployment: build from Dockerfile
+                dockerfile_path = config.get("dockerfile_path")
+                if dockerfile_path:
+                    await _push_loki_log(
+                        loki,
+                        deployment,
+                        f"Building image from Dockerfile at {dockerfile_path}...",
+                    )
+                    try:
+                        build_tag = f"devpush-build-{deployment.id[:12]}:latest"
+                        await docker_client.images.build(
+                            dockerfile=dockerfile_path,
+                            tag=build_tag,
+                            rm=True,
+                        )
+                        runner_image = build_tag
+                        await _push_loki_log(
+                            loki,
+                            deployment,
+                            f"Image built successfully ({build_tag})",
+                        )
+                    except Exception as build_exc:
+                        await _push_loki_log(
+                            loki,
+                            deployment,
+                            f"Failed to build image: {build_exc}",
+                            level="Error",
+                        )
+                        raise
+
+                # Advanced deployment: entrypoint override
+                entrypoint = config.get("entrypoint")
 
                 await _push_loki_log(
                     loki,
@@ -371,53 +409,60 @@ async def start_deployment(ctx, deployment_id: str):
 
                 # Create and start container
                 try:
-                    container = await docker_client.containers.create_or_replace(
-                        name=container_name,
-                        config={
-                            "Image": runner_image,
-                            "Cmd": ["/bin/sh", "-c", " && ".join(commands)],
-                            "Env": [f"{k}={v}" for k, v in env_vars_dict.items()],
-                            "WorkingDir": "/app",
-                            "Labels": labels,
-                            "NetworkingConfig": {
-                                "EndpointsConfig": {
-                                    edge_network_name: {},
-                                    workspace_network_name: {},
+                    container_config = {
+                        "Image": runner_image,
+                        "Env": [f"{k}={v}" for k, v in env_vars_dict.items()],
+                        "WorkingDir": "/app",
+                        "Labels": labels,
+                        "NetworkingConfig": {
+                            "EndpointsConfig": {
+                                edge_network_name: {},
+                                workspace_network_name: {},
+                            }
+                        },
+                        "HostConfig": {
+                            **(
+                                {
+                                    "CpuQuota": int(cpus * 100000),
+                                    "CpuPeriod": 100000,
                                 }
-                            },
-                            "HostConfig": {
+                                if cpus is not None and cpus > 0
+                                else {}
+                            ),
+                            **(
+                                {"Memory": memory_mb * 1024 * 1024}
+                                if memory_mb is not None and memory_mb > 0
+                                else {}
+                            ),
+                            **({"Binds": mounts} if mounts else {}),
+                            "SecurityOpt": ["no-new-privileges:true"],
+                            "RestartPolicy": {
+                                "Name": settings.deployment_restart_policy,
                                 **(
                                     {
-                                        "CpuQuota": int(cpus * 100000),
-                                        "CpuPeriod": 100000,
+                                        "MaximumRetryCount": settings.deployment_restart_max_retries,
                                     }
-                                    if cpus is not None and cpus > 0
+                                    if settings.deployment_restart_policy
+                                    == "on-failure"
                                     else {}
                                 ),
-                                **(
-                                    {"Memory": memory_mb * 1024 * 1024}
-                                    if memory_mb is not None and memory_mb > 0
-                                    else {}
-                                ),
-                                **({"Binds": mounts} if mounts else {}),
-                                "SecurityOpt": ["no-new-privileges:true"],
-                                "RestartPolicy": {
-                                    "Name": settings.deployment_restart_policy,
-                                    **(
-                                        {
-                                            "MaximumRetryCount": settings.deployment_restart_max_retries,
-                                        }
-                                        if settings.deployment_restart_policy
-                                        == "on-failure"
-                                        else {}
-                                    ),
-                                },
-                                "LogConfig": {
-                                    "Type": "json-file",
-                                    "Config": {"max-size": "10m", "max-file": "5"},
-                                },
+                            },
+                            "LogConfig": {
+                                "Type": "json-file",
+                                "Config": {"max-size": "10m", "max-file": "5"},
                             },
                         },
+                    }
+
+                    # Advanced deployment: entrypoint override
+                    if entrypoint:
+                        container_config["Cmd"] = ["sh", "-c", entrypoint]
+                    else:
+                        container_config["Cmd"] = ["/bin/sh", "-c", " && ".join(commands)]
+
+                    container = await docker_client.containers.create_or_replace(
+                        name=container_name,
+                        config=container_config,
                     )
                 except aiodocker.DockerError as error:
                     queue: ArqRedis = ctx["redis"]

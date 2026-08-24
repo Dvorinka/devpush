@@ -375,6 +375,9 @@ async def new_project_details(
                     "build_command": form.build_command.data,
                     "pre_deploy_command": form.pre_deploy_command.data,
                     "start_command": form.start_command.data,
+                    "override_image": form.override_image.data or None,
+                    "dockerfile_path": form.dockerfile_path.data or None,
+                    "entrypoint": form.entrypoint.data or None,
                 },
                 env_vars=env_vars,
                 environments=[
@@ -445,6 +448,9 @@ async def new_project_details(
                     "build_command": form.build_command.data,
                     "pre_deploy_command": form.pre_deploy_command.data,
                     "start_command": form.start_command.data,
+                    "override_image": form.override_image.data or None,
+                    "dockerfile_path": form.dockerfile_path.data or None,
+                    "entrypoint": form.entrypoint.data or None,
                 },
                 env_vars=env_vars,
                 environments=[
@@ -1949,6 +1955,9 @@ async def project_settings(
             "build_command": project.config.get("build_command"),
             "pre_deploy_command": project.config.get("pre_deploy_command"),
             "start_command": project.config.get("start_command"),
+            "override_image": project.config.get("override_image"),
+            "dockerfile_path": project.config.get("dockerfile_path"),
+            "entrypoint": project.config.get("entrypoint"),
         },
     )
 
@@ -1962,6 +1971,9 @@ async def project_settings(
                 "build_command": build_and_deploy_form.build_command.data,
                 "pre_deploy_command": build_and_deploy_form.pre_deploy_command.data,
                 "start_command": build_and_deploy_form.start_command.data,
+                "override_image": build_and_deploy_form.override_image.data or None,
+                "dockerfile_path": build_and_deploy_form.dockerfile_path.data or None,
+                "entrypoint": build_and_deploy_form.entrypoint.data or None,
             }
             project_config.pop("image", None)
             project.config = project_config

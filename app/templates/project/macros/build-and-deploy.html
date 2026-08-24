@@ -206,5 +206,43 @@
       {{ _('Start the app (must listen on <code>0.0.0.0:8000</code>).') | safe }}
     </p>
   </div>
+
+  {# ADVANCED DEPLOYMENT OPTIONS #}
+  <details class="space-y-4 border-t pt-4">
+    <summary class="cursor-pointer text-sm font-medium text-muted-foreground">{{ _('Advanced deployment options') }}</summary>
+
+    <div class="space-y-3">
+      {{ form.override_image.label() }}
+      {{ form.override_image(id=False, class="w-full font-mono text-[13px]") }}
+      {% for error in form.override_image.errors %}
+        <p class="text-sm text-destructive">{{ error }}</p>
+      {% endfor %}
+      {% if form.override_image.description %}
+        <p class="text-sm text-muted-foreground">{{ form.override_image.description.text }}</p>
+      {% endif %}
+    </div>
+
+    <div class="space-y-3">
+      {{ form.dockerfile_path.label() }}
+      {{ form.dockerfile_path(id=False, class="w-full font-mono text-[13px]") }}
+      {% for error in form.dockerfile_path.errors %}
+        <p class="text-sm text-destructive">{{ error }}</p>
+      {% endfor %}
+      {% if form.dockerfile_path.description %}
+        <p class="text-sm text-muted-foreground">{{ form.dockerfile_path.description.text }}</p>
+      {% endif %}
+    </div>
+
+    <div class="space-y-3">
+      {{ form.entrypoint.label() }}
+      {{ form.entrypoint(id=False, class="w-full font-mono text-[13px]") }}
+      {% for error in form.entrypoint.errors %}
+        <p class="text-sm text-destructive">{{ error }}</p>
+      {% endfor %}
+      {% if form.entrypoint.description %}
+        <p class="text-sm text-muted-foreground">{{ form.entrypoint.description.text }}</p>
+      {% endif %}
+    </div>
+  </details>
 </div>
 {% endmacro %}

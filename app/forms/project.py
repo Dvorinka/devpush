@@ -427,6 +427,18 @@ class ProjectBuildAndDeployForm(StarletteForm):
     start_command = StringField(
         _l("Start command"), validators=[DataRequired(), Length(min=1)]
     )
+    override_image = StringField(
+        _l("Override image"),
+        validators=[Optional(), Length(max=512)],
+    )
+    dockerfile_path = StringField(
+        _l("Dockerfile path"),
+        validators=[Optional(), Length(max=255)],
+    )
+    entrypoint = StringField(
+        _l("Entrypoint override"),
+        validators=[Optional(), Length(max=512)],
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -554,6 +566,21 @@ class ProjectCreateForm(StarletteForm):
     pre_deploy_command = StringField(_l("Pre-deploy command"))
     start_command = StringField(
         _l("Start command"), validators=[DataRequired(), Length(min=1)]
+    )
+    override_image = StringField(
+        _l("Override image"),
+        validators=[Optional(), Length(max=512)],
+        description=_l("Use a pre-built external image instead of a runner"),
+    )
+    dockerfile_path = StringField(
+        _l("Dockerfile path"),
+        validators=[Optional(), Length(max=255)],
+        description=_l("Build from a Dockerfile in the repo"),
+    )
+    entrypoint = StringField(
+        _l("Entrypoint override"),
+        validators=[Optional(), Length(max=512)],
+        description=_l("Override the container start command entirely"),
     )
     env_vars = FieldList(FormField(ProjectEnvVarForm))
     submit = SubmitField(_l("Save"))
