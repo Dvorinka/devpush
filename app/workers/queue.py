@@ -123,6 +123,10 @@ class TaskiqQueue:
         """Close the Redis connection."""
         await self._redis.aclose()
 
+    def pipeline(self):
+        """Expose Redis pipeline for compatibility (e.g. rate limiter)."""
+        return self._redis.pipeline()
+
     @property
     def redis(self) -> Redis:
         """Expose underlying Redis client for compatibility."""

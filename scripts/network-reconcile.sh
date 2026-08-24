@@ -45,15 +45,14 @@ if [[ -n "$deployment_id" ]]; then
   deploy_arg=", \"$deployment_id\""
 fi
 PY_CMD="import asyncio
-from arq.connections import RedisSettings, create_pool
+from workers.queue import create_queue
 from config import get_settings
 
 async def main():
     settings = get_settings()
-    redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    redis = await create_pool(redis_settings)
+    redis = await create_queue(settings.redis_url)
     await redis.enqueue_job(\"reconcile_edge_network\"${deploy_arg})
-    await redis.aclose()
+    await redis.close()
 
 asyncio.run(main())"
 

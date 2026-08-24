@@ -28,7 +28,7 @@ async def _authenticate(
 ) -> User:
     """Authenticate via API key (same as REST API)."""
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing API key.")
+        raise HTTPException(status_code=401, detail="Missing API key. Use 'Bearer ak_xxxxx'.")
     raw = authorization[7:]
     if not raw.startswith("ak_"):
         raise HTTPException(status_code=401, detail="Invalid API key format.")

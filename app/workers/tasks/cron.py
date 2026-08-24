@@ -48,7 +48,7 @@ def _parse_schedule(schedule: str) -> int:
 
 async def cron_tick(ctx):
     """Check for due cron jobs and trigger deployments."""
-    now = datetime.now(timezone.utc)
+    now = datetime.utcnow()
     logger.debug(f"[CronTick] Checking for due jobs at {now.isoformat()}")
 
     async with AsyncSessionLocal() as db:
