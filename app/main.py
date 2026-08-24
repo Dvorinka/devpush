@@ -17,7 +17,7 @@ from config import get_settings, Settings
 from db import get_db, AsyncSessionLocal
 from dependencies import get_current_user, TemplateResponse
 from models import User, Team, Deployment, Project
-from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api
+from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api, ai_chat
 from services.loki import LokiService
 from utils.urls import get_relative_url
 
@@ -187,6 +187,7 @@ app.include_router(oidc.router)
 app.include_router(team.router)
 app.include_router(event.router)
 app.include_router(api.router)
+app.include_router(ai_chat.router)
 
 
 @app.exception_handler(404)

@@ -579,6 +579,7 @@ templates.env.globals["get_flashed_messages"] = get_flashed_messages
 templates.env.globals["toaster_header"] = settings.toaster_header
 templates.env.globals["has_github"] = settings.has_github
 templates.env.globals["has_gitea"] = settings.has_gitea
+templates.env.globals["settings"] = settings
 templates.env.filters["time_ago"] = time_ago_filter
 templates.env.globals["get_access"] = get_access
 templates.env.globals["is_superadmin"] = is_superadmin

@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     oidc_client_secret: str = ""
     oidc_discovery_url: str = ""
     oidc_display_name: str = "SSO"
+    ai_chat_enabled: bool = False
+    ai_chat_api_key: str = ""
+    ai_chat_api_url: str = ""
+    ai_chat_model: str = ""
     resend_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587

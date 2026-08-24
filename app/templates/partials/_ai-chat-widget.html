@@ -1,0 +1,87 @@
+{% if settings.ai_chat_enabled %}
+<div
+  x-data="{
+    open: false,
+    messages: [],
+    input: '',
+    loading: false,
+    async send() {
+      if (!this.input.trim() || this.loading) return;
+      const msg = this.input.trim();
+      this.input = '';
+      this.messages.push({ role: 'user', content: msg });
+      this.loading = true;
+      try {
+        const res = await fetch('{{ rel_url_for(\"ai_chat_message\") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg })
+        });
+        const data = await res.json();
+        if (data.error) {
+          this.messages.push({ role: 'assistant', content: data.error });
+        } else {
+          this.messages.push({ role: 'assistant', content: data.response });
+        }
+      } catch(e) {
+        this.messages.push({ role: 'assistant', content: '{{ _(\"Failed to get response. Please try again.\") }}' });
+      }
+      this.loading = false;
+      this.$nextTick(() => { this.$refs.chatBody.scrollTop = this.$refs.chatBody.scrollHeight; });
+    }
+  }"
+  class="fixed bottom-4 right-4 z-50"
+>
+  <button
+    @click="open = !open"
+    class="btn-primary rounded-full w-12 h-12 flex items-center justify-center shadow-lg"
+    aria-label="{{ _('AI Help') }}"
+  >
+    {% if open %}
+      {% include "icons/x.svg" %}
+    {% else %}
+      {% include "icons/message-circle.svg" %}
+    {% endif %}
+  </button>
+
+  <div
+    x-show="open"
+    x-transition
+    class="absolute bottom-14 right-0 w-96 max-w-[calc(100vw-2rem)] bg-background border rounded-xl shadow-xl flex flex-col"
+    style="height: 400px;"
+  >
+    <div class="px-4 py-3 border-b">
+      <h3 class="font-semibold text-sm">{{ _('AI Help') }}</h3>
+    </div>
+
+    <div x-ref="chatBody" class="flex-1 overflow-y-auto px-4 py-2 space-y-3">
+      <template x-for="(msg, i) in messages" :key="i">
+        <div :class="msg.role === 'user' ? 'text-right' : 'text-left'">
+          <div
+            :class="msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'"
+            class="inline-block rounded-lg px-3 py-2 text-sm max-w-[80%]"
+            x-text="msg.content"
+          ></div>
+        </div>
+      </template>
+      <div x-show="loading" class="text-center text-sm text-muted-foreground">
+        {{ _('Thinking...') }}
+      </div>
+    </div>
+
+    <div class="px-4 py-3 border-t flex gap-2">
+      <input
+        type="text"
+        x-model="input"
+        @keydown.enter.prevent="send()"
+        :disabled="loading"
+        placeholder="{{ _('Ask about /dev/push...') }}"
+        class="flex-1 text-sm"
+      />
+      <button @click="send()" :disabled="loading || !input.trim()" class="btn-sm-primary">
+        {{ _('Send') }}
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
