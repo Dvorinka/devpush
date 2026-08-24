@@ -17,7 +17,7 @@ from config import get_settings, Settings
 from db import get_db, AsyncSessionLocal
 from dependencies import get_current_user, TemplateResponse
 from models import User, Team, Deployment, Project
-from routers import auth, project, github, gitea, google, team, user, event, admin, api
+from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api
 from services.loki import LokiService
 from utils.urls import get_relative_url
 
@@ -183,6 +183,7 @@ app.include_router(project.router)
 app.include_router(github.router)
 app.include_router(gitea.router)
 app.include_router(google.router)
+app.include_router(oidc.router)
 app.include_router(team.router)
 app.include_router(event.router)
 app.include_router(api.router)

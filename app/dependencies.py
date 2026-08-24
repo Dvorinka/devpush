@@ -109,6 +109,34 @@ async def get_google_user_info(oauth_client: OAuth, token: dict) -> dict | None:
         return None
 
 
+def get_oidc_oauth_client() -> OAuth | None:
+    settings = get_settings()
+    if not settings.oidc_client_id or not settings.oidc_client_secret or not settings.oidc_discovery_url:
+        return None
+
+    oauth = OAuth()
+    oauth.register(
+        "oidc",
+        client_id=settings.oidc_client_id,
+        client_secret=settings.oidc_client_secret,
+        server_metadata_url=settings.oidc_discovery_url,
+        client_kwargs={"scope": "openid email profile"},
+    )
+    return oauth
+
+
+async def get_oidc_user_info(oauth_client: OAuth, token: dict) -> dict | None:
+    """Get user info from OIDC provider via userinfo endpoint."""
+    try:
+        if not oauth_client.oidc:
+            return None
+
+        userinfo = await oauth_client.oidc.userinfo(token=token)
+        return dict(userinfo) if userinfo else None
+    except Exception:
+        return None
+
+
 @lru_cache
 def get_redis_client() -> Redis:
     settings = get_settings()

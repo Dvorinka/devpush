@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     gitea_webhook_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str = ""
+    oidc_discovery_url: str = ""
+    oidc_display_name: str = "SSO"
     resend_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
