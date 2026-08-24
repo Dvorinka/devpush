@@ -128,6 +128,12 @@
       {% from "deployment/macros/status.html" import status %}
       {{ status(conclusion=deployment.conclusion) }}
     </li>
+    {% if deployment.observed_status %}
+    <li class="flex items-center gap-x-2 text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0" data-tooltip="{{ _('Observed status (from reconciliation)') }}">
+      {% include "icons/activity.svg" %}
+      <span class="text-xs font-mono">{{ deployment.computed_status }}</span>
+    </li>
+    {% endif %}
     <li class="flex items-center gap-x-2 text-muted-foreground [&>svg]:opacity-50 [&>svg]:dark:opacity-60 [&>svg]:size-4 [&>svg]:shrink-0" data-tooltip="{{ _('Duration') }}">
       {% include "icons/timer.svg" %}
       {% from "deployment/macros/duration.html" import duration %}
@@ -189,6 +195,21 @@
       </a>
     </li>
   </ul>
+
+  {% if deployment.container_status == 'running' %}
+  <div class="flex gap-2">
+    <button
+      hx-post="{{ rel_url_for('project_deployment_reconcile', team_slug=team.slug, project_name=deployment.project.name, deployment_id=deployment.id) }}"
+      hx-swap="none"
+      @htmx:after-request="if (event.detail.successful) { window.location.reload(); }"
+      class="btn-sm-ghost"
+      data-tooltip="{{ _('Check container status via reconciliation') }}"
+    >
+      {% include "icons/refresh-cw.svg" %}
+      {{ _('Reconcile') }}
+    </button>
+  </div>
+  {% endif %}
 </div>
 
 {% if deployment.error %}
