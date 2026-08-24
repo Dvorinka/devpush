@@ -261,7 +261,7 @@ class PresetDetector:
         result["start_command"] = config.get("start_command")
         result["root_directory"] = config.get("root_directory")
 
-        if preset in ("nodejs", "bun"):
+        if preset in ("nodejs", "bun", "nestjs"):
             try:
                 content = await self._get_file(
                     service, user_access_token, repo_id, "package.json",
@@ -277,12 +277,20 @@ class PresetDetector:
                             result["build_command"] = f"npm run {build_key}"
                             break
 
-                    if "start" in scripts:
-                        result["start_command"] = "npm start"
-                    elif "serve" in scripts:
-                        result["start_command"] = "npm run serve"
-                    elif "dev" in scripts and not result["start_command"]:
-                        result["start_command"] = "npm run dev"
+                    if preset == "nestjs":
+                        if "start:prod" in scripts:
+                            result["start_command"] = "npm run start:prod"
+                        elif "start" in scripts:
+                            result["start_command"] = "npm start"
+                        if "migration:run" in scripts:
+                            result["pre_deploy_command"] = "npm run migration:run"
+                    else:
+                        if "start" in scripts:
+                            result["start_command"] = "npm start"
+                        elif "serve" in scripts:
+                            result["start_command"] = "npm run serve"
+                        elif "dev" in scripts and not result["start_command"]:
+                            result["start_command"] = "npm run dev"
 
             except Exception as e:
                 logger.debug(f"Failed to extract commands from package.json: {e}")
