@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 from arq.connections import ArqRedis
 
 from db import get_db
-from dependencies import get_job_queue
+from dependencies import get_queue
 from models import DeployToken, Project, Deployment, utc_now
 
 logger = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ async def trigger_deploy(
     authorization: str | None = Header(None),
     x_deploy_token: str | None = Header(None, alias="X-Deploy-Token"),
     db: AsyncSession = Depends(get_db),
-    job_queue: ArqRedis = Depends(get_job_queue),
+    job_queue: ArqRedis = Depends(get_queue),
 ):
     """Trigger a deployment using a deploy token.
 

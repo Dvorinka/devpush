@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request, Depends, Query
 from starlette.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
+from sqlalchemy.orm import selectinload
 from arq.connections import ArqRedis
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from dependencies import (
     get_queue,
 )
 from db import get_db
-from models import User, Allowlist
+from models import User, Allowlist, AuditLog
 from utils.pagination import paginate
 from services.registry import RegistryService
 from forms.admin import (
@@ -597,6 +598,15 @@ async def admin_settings(
         db, allowlist_page, allowlist_search
     )
     users_pagination = await get_users_pagination(db, users_page, users_search)
+
+    audit_result = await db.execute(
+        select(AuditLog)
+        .options(selectinload(AuditLog.user))
+        .order_by(AuditLog.created_at.desc())
+        .limit(50)
+    )
+    audit_logs = audit_result.scalars().all()
+
     overrides_mtime = (
         registry_service.overrides_path.stat().st_mtime
         if registry_service.overrides_path.exists()
@@ -630,5 +640,6 @@ async def admin_settings(
             "preset_set_form": preset_set_form,
             "registry_state": registry_state,
             "registry_overrides_updated_at": registry_overrides_updated_at,
+            "audit_logs": audit_logs,
         },
     )

@@ -7,7 +7,7 @@ from pathlib import Path
 import shlex
 from typing import Any
 
-from models import Alias, Deployment, GiteaConnection, Project
+from models import Alias, Deployment, GiteaConnection, Project, Notification, TeamMember
 from db import AsyncSessionLocal
 from utils.docker_network import (
     connect_container_to_network,
@@ -240,18 +240,51 @@ async def start_deployment(ctx, deployment_id: str):
                 # Step 3: Install dependencies
                 if deployment.config.get("build_command"):
                     commands.append("echo 'Installing dependencies...'")
-                    commands.append(f"( {deployment.config.get('build_command')} )")
+                    commands.append(
+                        "if [ -f devpush.json ] && command -v jq >/dev/null 2>&1; then "
+                        "OVERRIDE=$(jq -r '.build_command // empty' devpush.json); "
+                        "if [ -n \"$OVERRIDE\" ]; then "
+                        "echo 'Using build_command from devpush.json'; "
+                        "( $OVERRIDE ); "
+                        "else "
+                        f"( {deployment.config.get('build_command')} ); "
+                        "fi; else "
+                        f"( {deployment.config.get('build_command')} ); "
+                        "fi"
+                    )
 
                 # Step 4: Run pre-deploy command
-                if deployment.config.get("pre_deploy_command"):
-                    commands.append("echo 'Running pre-deploy command...'")
-                    commands.append(
-                        f"( {deployment.config.get('pre_deploy_command')} )"
-                    )
+                pre_deploy = deployment.config.get("pre_deploy_command")
+                commands.append(
+                    "if [ -f devpush.json ] && command -v jq >/dev/null 2>&1; then "
+                    "OVERRIDE=$(jq -r '.pre_deploy_command // empty' devpush.json); "
+                    "if [ -n \"$OVERRIDE\" ]; then "
+                    "echo 'Running pre-deploy command from devpush.json...'; "
+                    "( $OVERRIDE ); "
+                    f"elif [ -n '{pre_deploy or ''}' ]; then "
+                    "echo 'Running pre-deploy command...'; "
+                    f"( {pre_deploy} ); "
+                    "fi; else "
+                    f"if [ -n '{pre_deploy or ''}' ]; then "
+                    "echo 'Running pre-deploy command...'; "
+                    f"( {pre_deploy} ); "
+                    "fi; fi"
+                )
 
                 # Step 5: Start the application
                 commands.append("echo 'Starting application...'")
-                commands.append(f"( {deployment.config.get('start_command')} )")
+                commands.append(
+                    "if [ -f devpush.json ] && command -v jq >/dev/null 2>&1; then "
+                    "OVERRIDE=$(jq -r '.start_command // empty' devpush.json); "
+                    "if [ -n \"$OVERRIDE\" ]; then "
+                    "echo 'Using start_command from devpush.json'; "
+                    "( $OVERRIDE ); "
+                    "else "
+                    f"( {deployment.config.get('start_command')} ); "
+                    "fi; else "
+                    f"( {deployment.config.get('start_command')} ); "
+                    "fi"
+                )
 
                 # Setup container configuration
                 container_name = f"runner-{deployment.id[:7]}"
@@ -744,6 +777,29 @@ async def finalize_deployment(ctx, deployment_id: str):
             except Exception as e:
                 logger.warning(f"{log_prefix} Webhook delivery failed: {e}")
 
+            # Create in-app notifications for team members
+            try:
+                members = (
+                    await db.execute(
+                        select(TeamMember.user_id).where(
+                            TeamMember.team_id == deployment.project.team_id
+                        )
+                    )
+                ).scalars().all()
+                for user_id in members:
+                    await Notification.create(
+                        db,
+                        user_id=user_id,
+                        type="deployment_success",
+                        title=f"Deployment {deployment.id[:7]} succeeded",
+                        body=f"{deployment.project.name}: {deployment.branch}",
+                        team_id=deployment.project.team_id,
+                        project_id=deployment.project.id,
+                    )
+                await db.commit()
+            except Exception as e:
+                logger.warning(f"{log_prefix} Failed to create notifications: {e}")
+
         except Exception:
             logger.error(f"{log_prefix} Error finalizing deployment.", exc_info=True)
             if queue:
@@ -893,6 +949,29 @@ async def fail_deployment(
             )
         except Exception as e:
             logger.warning(f"{log_prefix} Webhook delivery failed: {e}")
+
+        # Create in-app notifications for team members
+        try:
+            members = (
+                await db.execute(
+                    select(TeamMember.user_id).where(
+                        TeamMember.team_id == deployment.project.team_id
+                    )
+                )
+            ).scalars().all()
+            for user_id in members:
+                await Notification.create(
+                    db,
+                    user_id=user_id,
+                    type="deployment_failed",
+                    title=f"Deployment {deployment.id[:7]} failed",
+                    body=f"{deployment.project.name}: {reason or 'Unknown error'}",
+                    team_id=deployment.project.team_id,
+                    project_id=deployment.project.id,
+                )
+            await db.commit()
+        except Exception as e:
+            logger.warning(f"{log_prefix} Failed to create notifications: {e}")
 
 
 async def delete_container(ctx, deployment_id: str):

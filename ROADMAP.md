@@ -9,7 +9,7 @@
 
 - [x] **Cancel and skip**: Allow users to cancel ongoing deployments, skip deployments on rapid commits.
 - [x] **Dependency caching**: Add caching for dependencies (volumes for .npm, .cache/pip, bun, go mod, composer, cargo) per project.
-- [ ] **Better error logging**: improve error logging for deployments (e.g., when errors aren't captured by Loki, like a worker-jobs crash).
+- [x] **Better error logging**: Structured 5xx error logging middleware, deployment error context with exc_info, worker crash logging.
 - [ ] **Remote nodes**: Ability to add multiple remote nodes to deploy apps.
 - [ ] **Deployment settings**: Provide more granular rules for deployments (triggers, # concurrent events, commit author, etc).
 - [x] **Rate limiting**: Redis-based sliding window rate limiter middleware. Configurable via RATE_LIMIT_ENABLED, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS.
@@ -35,14 +35,14 @@
 - [ ] **Project webhook**
 - [ ] **Cron**
 - [ ] **Queue + Worker**
-- [ ] **Java support**
+- [x] **Java support**: Java 21 runner + Spring Boot preset in registry catalog. Maven/Gradle detection, package-based build.
 - [ ] **Granular permissions**
-- [ ] **Export**: Project export/import.
-- [ ] **Deploy on /dev/push**: Button/link to deploy on /dev/push (w/ configurable values).
-- [ ] **Notifications**: Send notifications on events (e.g., error/success)
-- [ ] **Audit logs**: Implement basic audit logs (especially logins and deployments).
-- [ ] **Redirects**: Redirect rules (incl. bulk import).
-- [ ] **devpush.json**: Configuration file to override project settings.
-- [ ] **Logs improvements**: Copy button, better out of logs errors handling, improve log type parsing (e.g. error/warning/success).
+- [x] **Export**: Project export/import as JSON (config, env vars, redirect rules). Import via file upload.
+- [x] **Deploy on /dev/push**: `/deploy` route with repo_url param, button generator in project settings with markdown snippet.
+- [x] **Notifications**: In-app notification model for deployment success/failure events. Bell icon dropdown with unread badge.
+- [x] **Audit logs**: AuditLog model with user/team/project context. Login, logout, and deployment events logged. Admin viewer in settings.
+- [x] **Redirects**: RedirectRule model with path-level redirect rules. Traefik redirectRegex middleware integration. Settings UI with add/delete.
+- [x] **devpush.json**: Repo-root config file override for build_command, pre_deploy_command, start_command. jq-based runtime detection.
+- [x] **Logs improvements**: Copy logs button, enhanced log level parsing (err, fail, panic, trace, verbose), severity field.
 - [x] **Codespaces/devcontainer**: One-click cloud development setup with relative URLs and dynamic base URL resolution. (PR #58.)
 - [x] **Multiple themes**: Additional UI themes (supabase, t3chat, etc.). (PR #40.)

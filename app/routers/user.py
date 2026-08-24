@@ -23,7 +23,7 @@ from dependencies import (
     get_redis_client,
 )
 from db import get_db
-from models import User, UserIdentity, GiteaConnection, Team, TeamMember, TeamInvite, utc_now
+from models import User, UserIdentity, GiteaConnection, Team, TeamMember, TeamInvite, Notification, utc_now
 from forms.user import (
     UserDeleteForm,
     UserGeneralForm,
@@ -607,7 +607,15 @@ async def user_notifications(
     )
     invites = result.scalars().all()
 
-    if len(invites) == 0:
+    notif_result = await db.execute(
+        select(Notification)
+        .where(Notification.user_id == current_user.id, Notification.read == False)
+        .order_by(Notification.created_at.desc())
+        .limit(10)
+    )
+    notifications = notif_result.scalars().all()
+
+    if len(invites) == 0 and len(notifications) == 0:
         return Response(status_code=204)
 
     return TemplateResponse(
@@ -616,6 +624,7 @@ async def user_notifications(
         context={
             "current_user": current_user,
             "invites": invites,
+            "notifications": notifications,
             "accept_invite_form": accept_invite_form,
         },
     )

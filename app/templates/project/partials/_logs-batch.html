@@ -10,9 +10,9 @@
           <button type="button" class="btn-sm-outline" onclick="document.dispatchEvent(new Event('logs:refresh'))">
             {{ _('Refresh logs') }}
           </button>
-          <button type="button" class="btn-sm" onclick="console.log('reset');document.dispatchEvent(new Event('logs:reset'))">
+          <button type="button" class="btn-sm" onclick="document.dispatchEvent(new Event('logs:reset'))">
             {{ _('Reset filters') }}
-          </a>
+          </button>
         </footer>
       </div>
       {% include "project/partials/_dialog-deploy.html" %}

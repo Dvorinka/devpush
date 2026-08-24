@@ -1,0 +1,45 @@
+{% from "macros/copy.html" import copy %}
+
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Deploy on /dev/push") }}</h2>
+    <p>{{ _("Generate a deploy button for your README to let others deploy this project on their /dev/push instance.") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    <div class="space-y-2">
+      <label class="label">{{ _("Deploy URL") }}</label>
+      <div class="relative">
+        <input
+          type="text"
+          class="input w-full font-mono text-[13px] text-muted-foreground pr-9"
+          value="{{ deploy_url }}"
+          readonly
+        />
+        {{ copy(
+          value=deploy_url,
+          class="btn-icon-ghost text-muted-foreground hover:text-accent-foreground absolute right-1.5 top-1/2 -translate-y-1/2 size-6"
+        ) }}
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <label class="label">{{ _("Markdown") }}</label>
+      <div class="relative">
+        <textarea class="input w-full font-mono text-[13px] text-muted-foreground pr-9" rows="2" readonly>{{ deploy_markdown }}</textarea>
+        {{ copy(
+          value=deploy_markdown,
+          class="btn-icon-ghost text-muted-foreground hover:text-accent-foreground absolute right-1.5 top-2 size-6"
+        ) }}
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <label class="label">{{ _("Preview") }}</label>
+      <a href="{{ deploy_url }}" target="_blank" class="btn-primary inline-flex items-center gap-x-2">
+        {% include "icons/cloud-upload.svg" %}
+        {{ _("Deploy on /dev/push") }}
+      </a>
+    </div>
+  </section>
+</div>

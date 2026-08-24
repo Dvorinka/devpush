@@ -12,7 +12,7 @@ from redis.asyncio import Redis
 from arq.connections import ArqRedis
 from arq.jobs import Job
 
-from models import Deployment, Alias, Project, User, Domain, Storage, StorageProject
+from models import Deployment, Alias, Project, User, Domain, Storage, StorageProject, RedirectRule
 from utils.environment import get_environment_for_branch
 from config import Settings, get_settings
 from services.registry import RegistryService
@@ -366,6 +366,30 @@ class DeploymentService:
             if os.path.exists(path):
                 os.remove(path)
             return
+
+        # Redirect rules (path-level)
+        redirects_result = await db.execute(
+            select(RedirectRule).where(
+                RedirectRule.project_id == project.id,
+                RedirectRule.enabled == True,
+            )
+        )
+        redirect_rules = redirects_result.scalars().all()
+        for rule in redirect_rules:
+            mw_name = f"redirect-rule-{rule.id}"
+            middlewares[mw_name] = {
+                "redirectRegex": {
+                    "regex": f"^{re.escape(rule.source_path)}(.*)",
+                    "replacement": f"{rule.target_url}$1",
+                    "permanent": rule.status_code in (301, 308),
+                }
+            }
+            # Attach to all routers for this project's domains and aliases
+            for router_key, router_cfg in list(routers.items()):
+                if router_cfg.get("service", "").startswith("deployment-"):
+                    existing_mw = router_cfg.get("middlewares", [])
+                    existing_mw.append(mw_name)
+                    router_cfg["middlewares"] = existing_mw
 
         # Write config
         os.makedirs(settings.traefik_dir, exist_ok=True)

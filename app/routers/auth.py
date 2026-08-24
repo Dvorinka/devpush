@@ -28,7 +28,7 @@ from dependencies import (
     get_queue,
 )
 from db import get_db
-from models import User, UserIdentity, TeamInvite, TeamMember, Team, utc_now
+from models import User, UserIdentity, TeamInvite, TeamMember, Team, utc_now, AuditLog
 from forms.auth import EmailLoginForm
 from utils.email import send_email
 from utils.user import sanitize_username, get_user_by_email, get_user_by_provider
@@ -339,6 +339,17 @@ async def auth_email_verify(
                 await db.commit()
                 await db.refresh(user)
 
+            await AuditLog.log(
+                db,
+                action="login",
+                user_id=user.id,
+                resource_type="user",
+                resource_id=str(user.id),
+                detail=f"Email login: {email}",
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            )
+            await db.commit()
             return _create_session_cookie(user, settings)
 
         elif token_type == "email_change":
@@ -659,7 +670,25 @@ async def auth_google_callback(
 
 
 @router.get("/logout", name="auth_logout")
-async def auth_logout():
+async def auth_logout(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    try:
+        user = await get_current_user(request, db, settings)
+        await AuditLog.log(
+            db,
+            action="logout",
+            user_id=user.id,
+            resource_type="user",
+            resource_id=str(user.id),
+            ip_address=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+        await db.commit()
+    except HTTPException:
+        pass
     response = RedirectResponse("/auth/login")
     response.delete_cookie("auth_token")
     return response

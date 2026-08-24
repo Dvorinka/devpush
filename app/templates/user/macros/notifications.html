@@ -1,7 +1,9 @@
-{% macro notifications(invites=[]) %}
+{% macro notifications(invites=[], notifications=[]) %}
   {% from "macros/dropdown-menu.html" import dropdown_menu %}
 
-  {% if invites %}
+  {% set has_notifications = invites or notifications %}
+
+  {% if has_notifications %}
     {% from "macros/dialog.html" import dialog %}
     {% from "macros/avatar.html" import avatar with context %}
 
@@ -63,6 +65,7 @@
       trigger_attrs={"class": "btn-sm-icon-ghost"},
       popover_attrs={"data-align": "end"}
     ) %}
+      {% if invites %}
       <div role="group" aria-labelledby="invitations">
         <div role="heading" id="invitations">
           {% if invites|length > 1 %}
@@ -86,6 +89,37 @@
           </button>
         {% endfor %}
       </div>
+      {% endif %}
+
+      {% if notifications %}
+      {% if invites %}<hr role="separator" />{% endif %}
+      <div role="group" aria-labelledby="notifications-heading">
+        <div role="heading" id="notifications-heading">
+          {{ _('Notifications') }}
+        </div>
+        <hr role="separator" />
+        {% for notif in notifications %}
+          <a role="menuitem" href="{{ notif.link or '#' }}" class="text-left">
+            <ul class="flex flex-col gap-y-1 max-w-3xs">
+              <li class="flex items-center gap-x-2">
+                {% if notif.type == 'deployment_success' %}
+                  <span class="size-2 rounded-full bg-green-500 shrink-0"></span>
+                {% elif notif.type == 'deployment_failed' %}
+                  <span class="size-2 rounded-full bg-destructive shrink-0"></span>
+                {% else %}
+                  <span class="size-2 rounded-full bg-primary shrink-0"></span>
+                {% endif %}
+                <span class="truncate text-sm">{{ notif.title }}</span>
+              </li>
+              {% if notif.body %}
+              <li class="text-muted-foreground pl-4 truncate text-xs">{{ notif.body }}</li>
+              {% endif %}
+              <li class="text-muted-foreground pl-4 text-xs">{{ notif.created_at | time_ago }}</li>
+            </ul>
+          </a>
+        {% endfor %}
+      </div>
+      {% endif %}
     {% endcall %}
   {% else %}
     {% set trigger %}

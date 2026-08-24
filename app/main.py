@@ -37,6 +37,8 @@ logging.basicConfig(level=log_level)
 if log_level > logging.DEBUG:
     logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -86,6 +88,23 @@ async def refresh_auth_cookie(request: Request, call_next):
             secure=(settings.url_scheme == "https"),
             path="/",
             max_age=refresh["max_age"],
+        )
+    return response
+
+
+@app.middleware("http")
+async def structured_error_logging(request: Request, call_next):
+    """Log 5xx errors with request context for better debugging."""
+    response = await call_next(request)
+    if response.status_code >= 500:
+        logger.error(
+            "Server error %s %s -> %s | path=%s | method=%s | client=%s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            request.url.path,
+            request.method,
+            request.client.host if request.client else "unknown",
         )
     return response
 

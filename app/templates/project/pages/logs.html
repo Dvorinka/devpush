@@ -19,6 +19,20 @@
       <button
         type="button"
         class="btn-icon-outline"
+        data-tooltip="{{ _('Copy logs') }}"
+        aria-label="{{ _('Copy logs') }}"
+        @click="
+          const logs = document.getElementById('logs');
+          const lines = [...logs.querySelectorAll('.font-mono')].map(el => el.textContent.trim());
+          navigator.clipboard.writeText(lines.join('\n'));
+          $dispatch('toast', { message: '{{ _("Logs copied to clipboard") }}', type: 'success' });
+        "
+      >
+        {% include "icons/copy.svg" %}
+      </button>
+      <button
+        type="button"
+        class="btn-icon-outline"
         data-tooltip="{{ _('Refresh') }}"
         aria-label="{{ _('Refresh') }}"
         onclick="document.dispatchEvent(new Event('logs:refresh'))"

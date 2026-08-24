@@ -1,0 +1,53 @@
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">{{ _("Audit log") }}</h2>
+    <p class="text-sm text-muted-foreground">{{ _("Recent user actions and system events.") }}</p>
+  </div>
+  <div class="card-body p-0">
+    {% if audit_logs %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b text-left text-muted-foreground">
+            <th class="px-4 py-2 font-medium">{{ _("Time") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("User") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Action") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Resource") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Detail") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("IP") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs %}
+          <tr class="border-b last:border-0 hover:bg-muted/50 transition-colors">
+            <td class="px-4 py-2 whitespace-nowrap text-muted-foreground">
+              {{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+            </td>
+            <td class="px-4 py-2">
+              {% if log.user %}
+                <span class="font-medium">{{ log.user.name or log.user.username }}</span>
+              {% else %}
+                <span class="text-muted-foreground">-</span>
+              {% endif %}
+            </td>
+            <td class="px-4 py-2">
+              <span class="badge-secondary {% if log.action in ('login', 'deploy') %}text-green-600{% elif log.action in ('logout',)%}text-muted-foreground{% elif log.action in ('delete', 'revoke', 'disconnect') %}text-destructive{% endif %}">{{ log.action }}</span>
+            </td>
+            <td class="px-4 py-2 text-muted-foreground">
+              {% if log.resource_type %}{{ log.resource_type }}{% endif %}
+              {% if log.resource_id %}<span class="font-mono text-xs">{{ log.resource_id[:12] }}</span>{% endif %}
+            </td>
+            <td class="px-4 py-2 text-muted-foreground max-w-xs truncate" data-tooltip="{{ log.detail or '' }}">{{ log.detail or '-' }}</td>
+            <td class="px-4 py-2 text-muted-foreground font-mono text-xs">{{ log.ip_address or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-8 text-center text-muted-foreground">
+      {{ _("No audit log entries yet.") }}
+    </div>
+    {% endif %}
+  </div>
+</div>

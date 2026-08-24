@@ -22,6 +22,8 @@
       <a href="#webhooks" class="btn-sm-ghost justify-start">{{ _('Webhooks') }}</a>
       <a href="#deploy-tokens" class="btn-sm-ghost justify-start">{{ _('Deploy Tokens') }}</a>
       <a href="#build-and-deploy" class="btn-sm-ghost justify-start">{{ _('Build & Deploy') }}</a>
+      <a href="#deploy-button" class="btn-sm-ghost justify-start">{{ _('Deploy on /dev/push') }}</a>
+      <a href="#redirects" class="btn-sm-ghost justify-start">{{ _('Redirects') }}</a>
       {% if allow_custom_resources %}
         <a href="#resources" class="btn-sm-ghost justify-start">{{ _('Resources') }}</a>
       {% endif %}
@@ -64,6 +66,16 @@
       {# BUILD & DEPLOY #}
       <section class="relative rounded-xl scroll-mt-[101px]" id="build-and-deploy">
         {% include "project/partials/_settings-build-and-deploy.html" %}
+      </section>
+
+      {# DEPLOY ON /DEV/PUSH #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="deploy-button">
+        {% include "project/partials/_settings-deploy-button.html" %}
+      </section>
+
+      {# REDIRECTS #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="redirects">
+        {% include "project/partials/_settings-redirects.html" %}
       </section>
 
       {# RESOURCES #}

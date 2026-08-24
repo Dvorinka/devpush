@@ -1364,3 +1364,136 @@ class DeployToken(Base):
     @override
     def __repr__(self):
         return f"<DeployToken {self.name}>"
+
+
+class AuditLog(Base):
+    """Audit log for tracking user actions: logins, deployments, settings changes."""
+
+    __tablename__: str = "audit_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    team_id: Mapped[str | None] = mapped_column(
+        ForeignKey("team.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("project.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    action: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    resource_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        index=True, nullable=False, default=utc_now
+    )
+
+    user: Mapped[User | None] = relationship(foreign_keys=[user_id])
+
+    @classmethod
+    async def log(
+        cls,
+        db: AsyncSession,
+        *,
+        action: str,
+        user_id: int | None = None,
+        team_id: str | None = None,
+        project_id: str | None = None,
+        resource_type: str | None = None,
+        resource_id: str | None = None,
+        detail: str | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
+        entry = cls(
+            user_id=user_id,
+            team_id=team_id,
+            project_id=project_id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            detail=detail,
+            ip_address=ip_address,
+            user_agent=user_agent[:256] if user_agent else None,
+        )
+        db.add(entry)
+        await db.flush()
+
+
+class Notification(Base):
+    """User notification for deployment events, invites, etc."""
+
+    __tablename__: str = "notification"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    team_id: Mapped[str | None] = mapped_column(
+        ForeignKey("team.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    type: Mapped[str] = mapped_column(String(50), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        index=True, nullable=False, default=utc_now
+    )
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+    @classmethod
+    async def create(
+        cls,
+        db: AsyncSession,
+        *,
+        user_id: int,
+        type: str,
+        title: str,
+        body: str | None = None,
+        link: str | None = None,
+        team_id: str | None = None,
+        project_id: str | None = None,
+    ) -> None:
+        entry = cls(
+            user_id=user_id,
+            team_id=team_id,
+            project_id=project_id,
+            type=type,
+            title=title,
+            body=body,
+            link=link,
+        )
+        db.add(entry)
+        await db.flush()
+
+
+class RedirectRule(Base):
+    """Path-level redirect rules for a project."""
+
+    __tablename__: str = "redirect_rule"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    target_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    status_code: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=301
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])

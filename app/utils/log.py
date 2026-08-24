@@ -9,20 +9,28 @@ LEVEL_ALIASES = {
     "warn": "WARNING",
     "warning": "WARNING",
     "error": "ERROR",
+    "err": "ERROR",
+    "fail": "ERROR",
+    "failed": "ERROR",
     "fatal": "CRITICAL",
     "critical": "CRITICAL",
+    "panic": "CRITICAL",
+    "trace": "DEBUG",
+    "verbose": "DEBUG",
 }
 
 LEVEL_PATTERN = re.compile(
     r"""(?ix)
     (?:
-        (?:^|\s)\[(?P<bracketed>debug|info|success|warn|warning|error|fatal|critical)\]  # [ERROR]
+        (?:^|\s)\[(?P<bracketed>debug|info|success|warn|warning|error|err|fail|failed|fatal|critical|panic|trace|verbose)\]  # [ERROR]
         |
-        (?:^|\s)(?P<colon>debug|info|success|warn|warning|error|fatal|critical):         # ERROR:
+        (?:^|\s)(?P<colon>debug|info|success|warn|warning|error|err|fail|failed|fatal|critical|panic|trace|verbose):         # ERROR:
         |
-        (?:^|\s)(?P<dash>debug|info|success|warn|warning|error|fatal|critical)(?=\s+-\s) # ERROR -
+        (?:^|\s)(?P<dash>debug|info|success|warn|warning|error|err|fail|failed|fatal|critical|panic|trace|verbose)(?=\s+-\s) # ERROR -
         |
-        ["']?level["']?\s*[=:]\s*["']?(?P<kv>debug|info|success|warn|warning|error|fatal|critical)["']?  # level=error, "level":"error"
+        ["']?level["']?\s*[=:]\s*["']?(?P<kv>debug|info|success|warn|warning|error|err|fail|failed|fatal|critical|panic|trace|verbose)["']?  # level=error, "level":"error"
+        |
+        ["']?severity["']?\s*[=:]\s*["']?(?P<severity>debug|info|success|warn|warning|error|err|fail|failed|fatal|critical|panic|trace|verbose)["']?  # severity=error
     )
     """
 )
@@ -37,6 +45,7 @@ def _get_level_from_text(log_line: str) -> str:
             or match.group("colon")
             or match.group("dash")
             or match.group("kv")
+            or match.group("severity")
         )
         if level:
             return LEVEL_ALIASES[level.lower()]

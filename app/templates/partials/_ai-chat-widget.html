@@ -12,7 +12,7 @@
       this.messages.push({ role: 'user', content: msg });
       this.loading = true;
       try {
-        const res = await fetch('{{ rel_url_for(\"ai_chat_message\") }}', {
+        const res = await fetch('{{ rel_url_for("ai_chat_message") }}', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: msg })
@@ -24,7 +24,7 @@
           this.messages.push({ role: 'assistant', content: data.response });
         }
       } catch(e) {
-        this.messages.push({ role: 'assistant', content: '{{ _(\"Failed to get response. Please try again.\") }}' });
+        this.messages.push({ role: 'assistant', content: '{{ _("Failed to get response. Please try again.") }}' });
       }
       this.loading = false;
       this.$nextTick(() => { this.$refs.chatBody.scrollTop = this.$refs.chatBody.scrollHeight; });
@@ -37,11 +37,8 @@
     class="btn-primary rounded-full w-12 h-12 flex items-center justify-center shadow-lg"
     aria-label="{{ _('AI Help') }}"
   >
-    {% if open %}
-      {% include "icons/x.svg" %}
-    {% else %}
-      {% include "icons/message-circle.svg" %}
-    {% endif %}
+    <span x-show="!open">{% include "icons/message-circle.svg" %}</span>
+    <span x-show="open" x-cloak>{% include "icons/x.svg" %}</span>
   </button>
 
   <div

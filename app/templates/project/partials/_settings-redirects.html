@@ -1,0 +1,74 @@
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Redirects") }}</h2>
+    <p>{{ _("Path-level redirect rules for your project. Supports 301, 302, 307, and 308 status codes.") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if redirect_rules %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b text-left text-muted-foreground">
+            <th class="px-4 py-2 font-medium">{{ _("Source path") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Target URL") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Status") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Enabled") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rule in redirect_rules %}
+          <tr class="border-b last:border-0 hover:bg-muted/50 transition-colors">
+            <td class="px-4 py-2 font-mono text-[13px]">{{ rule.source_path }}</td>
+            <td class="px-4 py-2 font-mono text-[13px]">{{ rule.target_url }}</td>
+            <td class="px-4 py-2"><span class="badge-secondary">{{ rule.status_code }}</span></td>
+            <td class="px-4 py-2">
+              {% if rule.enabled %}
+                <span class="text-green-600 text-xs">{{ _("Active") }}</span>
+              {% else %}
+                <span class="text-muted-foreground text-xs">{{ _("Disabled") }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-8">
+      {{ _("No redirect rules configured.") }}
+    </div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='redirects') }}"
+      hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='redirects') }}"
+      hx-swap="outerHTML"
+      class="space-y-3 border-t pt-4"
+    >
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Source path") }}</label>
+          <input type="text" name="source_path" placeholder="/old-path" class="input w-full font-mono text-[13px]" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Target URL") }}</label>
+          <input type="text" name="target_url" placeholder="https://example.com/new-path" class="input w-full font-mono text-[13px]" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Status code") }}</label>
+          <select name="status_code" class="input w-full">
+            <option value="301">301 (Permanent)</option>
+            <option value="302">302 (Found)</option>
+            <option value="307">307 (Temporary)</option>
+            <option value="308">308 (Permanent)</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_redirect">{{ _("Add redirect") }}</button>
+      </div>
+    </form>
+  </section>
+</div>

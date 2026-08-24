@@ -1,10 +1,37 @@
 <div class="card">
   <header class="border-b">
     <h2>{{ _('Danger zone') }}</h2>
-    <p>{{ _('Permanently delete the project and all of its configuration, environments and deployments.') }}</p>
+    <p>{{ _('Export/import project configuration, or permanently delete the project and all of its configuration, environments and deployments.') }}</p>
   </header>
 
-  <section>
+  <section class="space-y-6">
+    {# EXPORT / IMPORT #}
+    <div class="flex flex-wrap gap-x-3 gap-y-2 items-center">
+      {% if get_access(role, "creator") %}
+      <a
+        href="{{ rel_url_for('project_export', team_slug=team.slug, project_name=project.name) }}"
+        class="btn-outline"
+      >
+        {% include "icons/arrow-down.svg" %}
+        {{ _('Export config') }}
+      </a>
+      {% endif %}
+      {% if get_access(role, "admin") %}
+      <form
+        method="post"
+        action="{{ rel_url_for('project_import', team_slug=team.slug, project_name=project.name) }}"
+        enctype="multipart/form-data"
+        class="inline-flex"
+      >
+        <label class="btn-outline cursor-pointer">
+          {% include "icons/upload.svg" %}
+          {{ _('Import config') }}
+          <input type="file" name="import_file" accept="application/json" class="hidden" onchange="this.form.submit()" />
+        </label>
+      </form>
+      {% endif %}
+    </div>
+
     {% if get_access(role, "admin") %}
       {% from "macros/dialog.html" import dialog %}
       {% set trigger %}

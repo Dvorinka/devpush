@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 import httpx
 import aiodocker
-from fastapi.responses import Response, RedirectResponse
+from fastapi.responses import Response, RedirectResponse, JSONResponse
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -42,6 +42,8 @@ from models import (
     DeployToken,
     Storage,
     StorageProject,
+    AuditLog,
+    RedirectRule,
     utc_now,
 )
 from forms.project import (
@@ -92,6 +94,64 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 DEPLOYMENTS_PER_PAGE = 25
+
+
+@router.get("/deploy", name="deploy_on_devpush")
+async def deploy_on_devpush(
+    request: Request,
+    repo_url: str = Query(None),
+    branch: str = Query(None),
+    provider: str = Query("github"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Handle 'Deploy on /dev/push' button clicks.
+
+    Accepts a repo_url and optional branch/provider, then redirects to the
+    project creation flow with pre-filled values.
+    """
+    if not repo_url:
+        flash(request, _("Missing repository URL."), "error")
+        return RedirectResponse("/", status_code=303)
+
+    # Parse repo_url to extract owner/repo
+    import re
+    github_match = re.match(
+        r"https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/)?$", repo_url
+    )
+    gitea_match = re.match(
+        r"https?://([^/]+)/([^/]+)/([^/]+?)(?:\.git)?(?:/)?$", repo_url
+    )
+
+    if github_match:
+        owner, repo_name = github_match.group(1), github_match.group(2)
+        # Get user's teams to redirect to the first one
+        from sqlalchemy import select as sa_select
+        result = await db.execute(
+            sa_select(Team)
+            .join(TeamMember, TeamMember.team_id == Team.id)
+            .where(TeamMember.user_id == current_user.id)
+            .order_by(TeamMember.created_at)
+            .limit(1)
+        )
+        team = result.scalar_one_or_none()
+        if not team:
+            flash(request, _("You need to be in a team to create a project."), "error")
+            return RedirectResponse("/", status_code=303)
+
+        # Redirect to new project page with pre-filled repo info
+        params = {"repo_owner": owner, "repo_name": repo_name, "provider": "github"}
+        if branch:
+            params["repo_default_branch"] = branch
+        from urllib.parse import urlencode
+        url = str(
+            get_relative_url(request, "new_project", team_slug=team.slug)
+        ) + "?" + urlencode(params)
+        return RedirectResponse(url, status_code=303)
+
+    flash(request, _("Unsupported repository URL format."), "error")
+    return RedirectResponse("/", status_code=303)
 
 
 def _is_runner_valid(project: Project, settings: Settings, request: Request) -> bool:
@@ -1145,6 +1205,18 @@ async def project_deploy(
             )
             job = await queue.enqueue_job("start_deployment", deployment.id)
             deployment.job_id = job.job_id
+            await AuditLog.log(
+                db,
+                action="deploy",
+                user_id=current_user.id,
+                team_id=team.id,
+                project_id=project.id,
+                resource_type="deployment",
+                resource_id=deployment.id,
+                detail=f"Deploy {deployment.id[:7]} ({branch})",
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            )
             await db.commit()
 
             flash(
@@ -1327,6 +1399,18 @@ async def project_redeploy(
             )
             job = await queue.enqueue_job("start_deployment", new_deployment.id)
             new_deployment.job_id = job.job_id
+            await AuditLog.log(
+                db,
+                action="deploy",
+                user_id=current_user.id,
+                team_id=team.id,
+                project_id=project.id,
+                resource_type="deployment",
+                resource_id=new_deployment.id,
+                detail=f"Redeploy {new_deployment.id[:7]} ({deployment.branch})",
+                ip_address=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            )
             await db.commit()
 
             flash(
@@ -2424,6 +2508,55 @@ async def project_settings(
                 },
             )
 
+    # Redirects
+    if fragment == "redirects" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_redirect":
+            source_path = form_data.get("source_path", "").strip()
+            target_url = form_data.get("target_url", "").strip()
+            status_code = int(form_data.get("status_code", "301"))
+            if source_path and target_url:
+                if not source_path.startswith("/"):
+                    source_path = "/" + source_path
+                rule = RedirectRule(
+                    project_id=project.id,
+                    source_path=source_path,
+                    target_url=target_url,
+                    status_code=status_code,
+                )
+                db.add(rule)
+                await db.commit()
+                flash(request, _("Redirect rule added."), "success")
+            else:
+                flash(request, _("Source path and target URL are required."), "error")
+        elif action == "delete_redirect":
+            rule_id = form_data.get("rule_id")
+            if rule_id:
+                rule = await db.get(RedirectRule, rule_id)
+                if rule and rule.project_id == project.id:
+                    await db.delete(rule)
+                    await db.commit()
+                    flash(request, _("Redirect rule deleted."), "success")
+
+        if request.headers.get("HX-Request"):
+            redirects_result = await db.execute(
+                select(RedirectRule).where(
+                    RedirectRule.project_id == project.id,
+                ).order_by(RedirectRule.created_at.desc())
+            )
+            redirect_rules = redirects_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-redirects.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "redirect_rules": redirect_rules,
+                },
+            )
+
     latest_teams = await get_latest_teams(
         db=db, current_user=current_user, current_team=team
     )
@@ -2431,6 +2564,21 @@ async def project_settings(
         db=db, team=team, current_project=project
     )
     is_runner_valid = _is_runner_valid(project, settings, request)
+
+    # Deploy on /dev/push button
+    from utils.urls import get_app_base_url
+    base_url = get_app_base_url(request)
+    repo_url = f"https://github.com/{project.repo_full_name}" if project.repo_provider == "github" else f"{project.repo_base_url}/{project.repo_full_name}"
+    deploy_url = f"{base_url}/deploy?repo_url={repo_url}"
+    deploy_markdown = f"[![Deploy on /dev/push]({base_url}/assets/deploy-button.svg)]({deploy_url})"
+
+    # Redirect rules
+    redirects_result = await db.execute(
+        select(RedirectRule).where(
+            RedirectRule.project_id == project.id,
+        ).order_by(RedirectRule.created_at.desc())
+    )
+    redirect_rules = redirects_result.scalars().all()
 
     # Load Cloudflare connection for the team
     cf_result = await db.execute(
@@ -2479,6 +2627,9 @@ async def project_settings(
             "latest_teams": latest_teams,
             "is_runner_valid": is_runner_valid,
             "storages": project_storages,
+            "deploy_url": deploy_url,
+            "deploy_markdown": deploy_markdown,
+            "redirect_rules": redirect_rules,
         },
     )
 
@@ -2885,4 +3036,155 @@ async def project_logs(
             "latest_projects": latest_projects,
             "latest_teams": latest_teams,
         },
+    )
+
+
+@router.get(
+    "/{team_slug}/projects/{project_name}/export",
+    name="project_export",
+)
+async def project_export(
+    request: Request,
+    project: Project = Depends(get_project_by_name),
+    current_user: User = Depends(get_current_user),
+    role: str = Depends(get_role),
+    team_and_membership: tuple[Team, TeamMember] = Depends(get_team_by_slug),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Export project configuration as JSON."""
+    team, membership = team_and_membership
+
+    if not get_access(role, "creator"):
+        flash(request, _("You don't have permission to export this project."), "warning")
+        return RedirectResponse(
+            str(get_relative_url(
+                request, "project_index", team_slug=team.slug, project_name=project.name
+            )),
+            status_code=302,
+        )
+
+    # Gather env vars (stored encrypted on project model)
+    env_vars = project.env_vars
+
+    # Gather redirect rules
+    redirects_result = await db.execute(
+        select(RedirectRule).where(RedirectRule.project_id == project.id)
+    )
+    redirect_rules = redirects_result.scalars().all()
+
+    export_data = {
+        "version": "1.0",
+        "project": {
+            "name": project.name,
+            "repo_provider": project.repo_provider,
+            "repo_full_name": project.repo_full_name,
+            "repo_base_url": project.repo_base_url,
+            "config": project.config,
+        },
+        "environment_variables": env_vars,
+        "redirect_rules": [
+            {
+                "source_path": r.source_path,
+                "target_url": r.target_url,
+                "status_code": r.status_code,
+                "enabled": r.enabled,
+            }
+            for r in redirect_rules
+        ],
+    }
+
+    response = JSONResponse(
+        content=export_data,
+        headers={
+            "Content-Disposition": f'attachment; filename="{project.name}-export.json"',
+        },
+    )
+    return response
+
+
+@router.post(
+    "/{team_slug}/projects/{project_name}/import",
+    name="project_import",
+)
+async def project_import(
+    request: Request,
+    project: Project = Depends(get_project_by_name),
+    current_user: User = Depends(get_current_user),
+    role: str = Depends(get_role),
+    team_and_membership: tuple[Team, TeamMember] = Depends(get_team_by_slug),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Import project configuration from JSON."""
+    team, membership = team_and_membership
+
+    if not get_access(role, "admin"):
+        flash(request, _("You don't have permission to import settings."), "warning")
+        return RedirectResponse(
+            str(get_relative_url(
+                request, "project_settings", team_slug=team.slug, project_name=project.name
+            )),
+            status_code=302,
+        )
+
+    form_data = await request.form()
+    import_file = form_data.get("import_file")
+
+    if not import_file or not hasattr(import_file, "read"):
+        flash(request, _("No file uploaded."), "error")
+        return RedirectResponse(
+            str(get_relative_url(
+                request, "project_settings", team_slug=team.slug, project_name=project.name
+            )),
+            status_code=303,
+        )
+
+    import json
+    try:
+        content = await import_file.read()
+        data = json.loads(content)
+    except Exception as e:
+        flash(request, _("Invalid JSON file: %s") % str(e), "error")
+        return RedirectResponse(
+            str(get_relative_url(
+                request, "project_settings", team_slug=team.slug, project_name=project.name
+            )),
+            status_code=303,
+        )
+
+    # Import config
+    if "project" in data and "config" in data["project"]:
+        project.config.update(data["project"]["config"])
+
+    # Import environment variables (stored encrypted on project model)
+    if "environment_variables" in data:
+        existing_env_vars = project.env_vars
+        existing_keys = {(ev.get("key"), ev.get("environment_id", "")) for ev in existing_env_vars}
+        new_env_vars = list(existing_env_vars)
+        for ev_data in data["environment_variables"]:
+            key = (ev_data.get("key"), ev_data.get("environment_id", ""))
+            if key not in existing_keys:
+                new_env_vars.append(ev_data)
+        project.env_vars = new_env_vars
+
+    # Import redirect rules
+    if "redirect_rules" in data:
+        for r_data in data["redirect_rules"]:
+            rule = RedirectRule(
+                project_id=project.id,
+                source_path=r_data["source_path"],
+                target_url=r_data["target_url"],
+                status_code=r_data.get("status_code", 301),
+                enabled=r_data.get("enabled", True),
+            )
+            db.add(rule)
+
+    await db.commit()
+    flash(request, _("Project settings imported successfully."), "success")
+    return RedirectResponse(
+        str(get_relative_url(
+            request, "project_settings", team_slug=team.slug, project_name=project.name
+        )),
+        status_code=303,
     )
