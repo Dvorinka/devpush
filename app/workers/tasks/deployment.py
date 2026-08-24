@@ -26,6 +26,7 @@ from arq.connections import ArqRedis
 from services.deployment import DeploymentService
 from services.registry import RegistryService
 from services.loki import LokiService
+from services.webhook import send_deployment_webhook
 
 logger = logging.getLogger(__name__)
 
@@ -457,6 +458,19 @@ async def start_deployment(ctx, deployment_id: str):
                     "reconcile_edge_network", deployment.id
                 )
 
+                # Send webhook notification for deployment started
+                try:
+                    await send_deployment_webhook(
+                        project=deployment.project,
+                        deployment=deployment,
+                        event="started",
+                        url_scheme=settings.url_scheme,
+                        deploy_domain=settings.deploy_domain,
+                        db=db,
+                    )
+                except Exception as e:
+                    logger.warning(f"{log_prefix} Webhook delivery failed: {e}")
+
     except asyncio.CancelledError:
         logger.info(f"{log_prefix} Deployment canceled.")
 
@@ -644,6 +658,19 @@ async def finalize_deployment(ctx, deployment_id: str):
                 f"{log_prefix} Inactive deployments cleanup job queued for project {deployment.project_id}."
             )
 
+            # Send webhook notification for deployment succeeded
+            try:
+                await send_deployment_webhook(
+                    project=deployment.project,
+                    deployment=deployment,
+                    event="succeeded",
+                    url_scheme=settings.url_scheme,
+                    deploy_domain=settings.deploy_domain,
+                    db=db,
+                )
+            except Exception as e:
+                logger.warning(f"{log_prefix} Webhook delivery failed: {e}")
+
         except Exception:
             logger.error(f"{log_prefix} Error finalizing deployment.", exc_info=True)
             if queue:
@@ -780,6 +807,19 @@ async def fail_deployment(
             redis_client=redis_client,
         )
         logger.error(f"{log_prefix} Deployment failed and cleaned up.")
+
+        # Send webhook notification for deployment failed
+        try:
+            await send_deployment_webhook(
+                project=deployment.project,
+                deployment=deployment,
+                event="failed",
+                url_scheme=settings.url_scheme,
+                deploy_domain=settings.deploy_domain,
+                db=db,
+            )
+        except Exception as e:
+            logger.warning(f"{log_prefix} Webhook delivery failed: {e}")
 
 
 async def delete_container(ctx, deployment_id: str):
