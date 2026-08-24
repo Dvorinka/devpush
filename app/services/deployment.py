@@ -583,6 +583,59 @@ class DeploymentService:
 
         return deployment
 
+    async def skip(
+        self,
+        project: Project,
+        deployment: Deployment,
+        queue: ArqRedis,
+        redis_client: Redis,
+        db: AsyncSession,
+    ) -> Deployment:
+        """Skip a deployment — mark as skipped without stopping the container.
+
+        Useful for superseded deployments where a newer deployment has
+        already started and the old one should be marked as skipped
+        rather than canceled (which would stop the container).
+        """
+        logger.info("Skip requested for deployment %s", deployment.id)
+
+        if deployment.conclusion:
+            raise Exception("Deployment already has a conclusion")
+
+        if deployment.status in {"finalize", "fail", "completed"}:
+            raise Exception("Deployment is already finalizing or completed")
+
+        await DeploymentService.update_status(
+            db,
+            deployment,
+            status="completed",
+            conclusion="skipped",
+            redis_client=redis_client,
+        )
+
+        if deployment.job_id:
+            job = Job(job_id=deployment.job_id, redis=queue)
+            job_info = await job.info()
+            if job_info and job_info.success is None:
+                await job.abort()
+
+        try:
+            settings = get_settings()
+            await send_deployment_webhook(
+                project=project,
+                deployment=deployment,
+                event="skipped",
+                url_scheme=settings.url_scheme,
+                deploy_domain=settings.deploy_domain,
+                db=db,
+            )
+        except Exception as e:
+            logger.warning(
+                f"Webhook delivery failed for deployment {deployment.id}: {e}"
+            )
+
+        return deployment
+
     async def rollback(
         self,
         environment: dict,

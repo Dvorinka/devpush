@@ -1433,6 +1433,63 @@ async def project_cancel_deploy(
     )
 
 
+@router.post(
+    "/{team_slug}/projects/{project_name}/deployments/{deployment_id}/skip",
+    name="project_skip_deploy",
+)
+async def project_skip_deploy(
+    request: Request,
+    project: Project = Depends(get_project_by_name),
+    current_user: User = Depends(get_current_user),
+    team_and_membership: tuple[Team, TeamMember] = Depends(get_team_by_slug),
+    deployment: Deployment = Depends(get_deployment_by_id),
+    db: AsyncSession = Depends(get_db),
+    redis_client: Redis = Depends(get_redis_client),
+    queue: ArqRedis = Depends(get_queue),
+):
+    team, membership = team_and_membership
+
+    try:
+        await DeploymentService().skip(
+            project=project,
+            deployment=deployment,
+            queue=queue,
+            redis_client=redis_client,
+            db=db,
+        )
+        flash(
+            request,
+            _(
+                'Deployment "%(deployment_id)s" skipped.',
+                deployment_id=deployment.id,
+            ),
+            "success",
+        )
+    except Exception as e:
+        logger.error(f"Error skipping deployment: {str(e)}")
+        flash(
+            request,
+            _(
+                "Error skipping deployment %(deployment_id)s.",
+                deployment_id=deployment.id,
+            ),
+            "error",
+        )
+
+    return RedirectResponseX(
+        url=str(
+            get_relative_url(
+                request,
+                "project_deployment",
+                team_slug=team.slug,
+                project_name=project.name,
+                deployment_id=deployment.id,
+            )
+        ),
+        request=request,
+    )
+
+
 @router.api_route(
     "/{team_slug}/projects/{project_name}/deployments/{deployment_id}/rollback",
     methods=["GET", "POST"],

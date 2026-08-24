@@ -43,6 +43,20 @@
           <div class="htmx-indicator [&>svg]:size-4 [&>svg]:animate-spin">{% include "icons/loader.svg" %}</div>
         </button>
       </form>
+      <form
+        method="post"
+        action="{{ rel_url_for('project_skip_deploy', team_slug=team.slug, project_name=project.name, deployment_id=deployment.id) }}"
+        hx-post="{{ rel_url_for('project_skip_deploy', team_slug=team.slug, project_name=project.name, deployment_id=deployment.id) }}"
+        hx-disabled-elt="find button"
+        hx-indicator="find .htmx-indicator"
+        hx-confirm="{{ _('Skip this deployment without stopping the container?') }}"
+      >
+        <button type="submit" class="btn-secondary">
+          {% include "icons/skip-forward.svg" %}
+          {{ _('Skip') }}
+          <div class="htmx-indicator [&>svg]:size-4 [&>svg]:animate-spin">{% include "icons/loader.svg" %}</div>
+        </button>
+      </form>
     {% endif %}
 
     {% if deployment.conclusion == 'succeeded' and deployment.container_status == 'running' %}
