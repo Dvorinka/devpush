@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette_wtf import CSRFProtectMiddleware
+from middleware.rate_limit import RateLimitMiddleware
 
 from config import get_settings, Settings
 from db import get_db, AsyncSessionLocal
@@ -63,6 +64,7 @@ app = FastAPI(
             max_age=settings.auth_token_ttl_days * 24 * 60 * 60,
         ),
         Middleware(CSRFProtectMiddleware, csrf_secret=settings.secret_key),
+        Middleware(RateLimitMiddleware),
     ],
 )
 app.mount("/assets", CachedStaticFiles(directory="assets"), name="assets")
