@@ -23,6 +23,7 @@ from models import (
     TeamWebhook,
     Storage,
     StorageProject,
+    CloudflareConnection,
     utc_now,
 )
 from dependencies import (
@@ -1319,6 +1320,14 @@ async def team_settings(
     latest_teams = await get_latest_teams(
         db=db, current_user=current_user, current_team=team
     )
+
+    # Load Cloudflare connection
+    cf_result = await db.execute(
+        select(CloudflareConnection).where(CloudflareConnection.team_id == team.id)
+    )
+    cloudflare_connection = cf_result.scalar_one_or_none()
+    # Attach to team object so template can access it
+    team.cloudflare_connection = cloudflare_connection
 
     return TemplateResponse(
         request=request,

@@ -20,6 +20,7 @@
 - [x] **Disable TLS option**: DISABLE_TLS setting for running behind TLS-terminating proxies. (Issue #55.)
 - [x] **IaC-friendly env vars**: --merge-env flag for install.sh that merges missing secrets into existing .env. (Issue #56.)
 - [x] **AI chat help widget**: Configurable AI chat widget for in-app documentation assistance. (Issue #68.)
+- [x] **Cloudflare DNS integration**: Team-level Cloudflare API connection for automated DNS record management. Custom domains get CNAME/A records created automatically — no manual DNS configuration or dedicated IP needed. Cloudflare proxy (orange cloud) routes traffic through Cloudflare to the server.
 
 ## Later
 

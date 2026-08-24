@@ -193,6 +193,9 @@ class Team(Base):
     # Relationships
     projects: Mapped[list["Project"]] = relationship(back_populates="team")
     storages: Mapped[list["Storage"]] = relationship(back_populates="team")
+    cloudflare_connection: Mapped["CloudflareConnection | None"] = relationship(
+        back_populates="team", uselist=False
+    )
     created_by_user: Mapped[User | None] = relationship(
         foreign_keys=[created_by_user_id]
     )
@@ -342,6 +345,51 @@ class GitlabConnection(Base):
     @override
     def __repr__(self):
         return f"<GitlabConnection {self.base_url}>"
+
+
+class CloudflareConnection(Base):
+    """Team-level Cloudflare API connection for automated DNS management.
+
+    Stores an encrypted API token. Used to automatically create CNAME/A
+    records when assigning custom domains to deployments, so users don't
+    need manual DNS configuration or a dedicated IP address.
+    """
+
+    __tablename__: str = "cloudflare_connection"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[str] = mapped_column(ForeignKey("team.id"), index=True)
+    account_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    account_name: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    _api_token: Mapped[str] = mapped_column("api_token", String(2048), nullable=False)
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user.id", use_alter=True, ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    team: Mapped["Team"] = relationship(back_populates="cloudflare_connection")
+    created_by_user: Mapped[User | None] = relationship(
+        foreign_keys=[created_by_user_id]
+    )
+
+    __table_args__ = (
+        UniqueConstraint("team_id", "account_id", name="uq_cloudflare_connection_team_account"),
+    )
+
+    @property
+    def api_token(self) -> str:
+        fernet = get_fernet()
+        return fernet.decrypt(self._api_token.encode()).decode()
+
+    @api_token.setter
+    def api_token(self, value: str):
+        fernet = get_fernet()
+        self._api_token = fernet.encrypt(value.encode()).decode()
+
+    @override
+    def __repr__(self):
+        return f"<CloudflareConnection team={self.team_id} account={self.account_name}>"
 
 
 class GithubInstallation(Base):
@@ -1095,6 +1143,8 @@ class Domain(Base):
     )
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    cloudflare_zone_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cloudflare_record_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 

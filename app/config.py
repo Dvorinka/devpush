@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_requests: int = 100
     rate_limit_window_seconds: int = 60
+    cloudflare_default_proxied: bool = True
     resend_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587

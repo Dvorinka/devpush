@@ -38,6 +38,7 @@ from models import (
     Team,
     TeamMember,
     GiteaConnection,
+    CloudflareConnection,
     DeployToken,
     Storage,
     StorageProject,
@@ -2257,6 +2258,12 @@ async def project_settings(
 
     domains.sort(key=lambda x: x.hostname)
 
+    # Load Cloudflare connection for the team (for domain partial)
+    cf_result = await db.execute(
+        select(CloudflareConnection).where(CloudflareConnection.team_id == team.id)
+    )
+    team.cloudflare_connection = cf_result.scalar_one_or_none()
+
     if fragment in ("domain", "remove_domain", "verify_domain") and request.headers.get(
         "HX-Request"
     ):
@@ -2424,6 +2431,12 @@ async def project_settings(
         db=db, team=team, current_project=project
     )
     is_runner_valid = _is_runner_valid(project, settings, request)
+
+    # Load Cloudflare connection for the team
+    cf_result = await db.execute(
+        select(CloudflareConnection).where(CloudflareConnection.team_id == team.id)
+    )
+    team.cloudflare_connection = cf_result.scalar_one_or_none()
 
     return TemplateResponse(
         request=request,

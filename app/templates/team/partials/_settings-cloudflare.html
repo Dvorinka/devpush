@@ -1,0 +1,76 @@
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">{{ _("Cloudflare") }}</h2>
+    <p class="card-description">
+      {{ _("Connect a Cloudflare account to automatically manage DNS records for custom domains. No dedicated IP or port-forwarding needed — Cloudflare proxies traffic to your server.") }}
+    </p>
+  </div>
+
+  <div class="card-content space-y-4">
+    {% if team.cloudflare_connection %}
+      {# Connected state #}
+      <div class="flex items-center gap-x-3 text-sm">
+        {% include "icons/check-circle.svg" %}
+        <span class="font-medium">{{ _("Connected") }}</span>
+        <span class="text-muted-foreground">— {{ team.cloudflare_connection.account_name }} ({{ team.cloudflare_connection.account_id }})</span>
+      </div>
+
+      <p class="text-sm text-muted-foreground">
+        {{ _("Custom domains assigned to deployments will automatically get their DNS records created via Cloudflare. With Cloudflare proxy enabled, traffic routes through Cloudflare to your server.") }}
+      </p>
+
+      <form
+        method="post"
+        action="{{ rel_url_for('cloudflare_disconnect', team_slug=team.slug) }}"
+        hx-post="{{ rel_url_for('cloudflare_disconnect', team_slug=team.slug) }}"
+        hx-confirm="{{ _('Disconnect Cloudflare? DNS records created via Cloudflare will remain but will no longer be managed by /dev/push.') }}"
+      >
+        <button type="submit" class="btn-destructive">
+          {% include "icons/trash-2.svg" %}
+          {{ _("Disconnect") }}
+        </button>
+      </form>
+
+    {% else %}
+      {# Not connected state #}
+      <div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+        <div class="flex items-start gap-x-2">
+          {% include "icons/info.svg" %}
+          <div class="space-y-1">
+            <p class="font-medium">{{ _("Not connected") }}</p>
+            <p class="text-muted-foreground">
+              {{ _("Create a Cloudflare API token with Zone:DNS:Edit and Zone:Zone:Read permissions, then paste it below.") }}
+              <a href="https://developers.cloudflare.com/fundamentals/api/get-started/create-token/" target="_blank" class="link">
+                {{ _("Learn how to create a token") }}
+              </a>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form
+        method="post"
+        action="{{ rel_url_for('cloudflare_connect', team_slug=team.slug) }}"
+        class="space-y-3"
+      >
+        <div class="space-y-1">
+          <label for="api_token" class="text-sm font-medium">{{ _("Cloudflare API Token") }}</label>
+          <input
+            type="password"
+            id="api_token"
+            name="api_token"
+            placeholder="v1.0-..."
+            class="w-full font-mono text-sm"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn-primary">
+          {% include "icons/cloud.svg" %}
+          {{ _("Connect Cloudflare") }}
+        </button>
+      </form>
+
+    {% endif %}
+  </div>
+</div>

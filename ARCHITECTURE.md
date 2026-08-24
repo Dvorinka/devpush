@@ -187,6 +187,7 @@ erDiagram
   GITHUB_INSTALLATION ||--o{ PROJECT : authorizes
   GITEA_CONNECTION ||--o{ PROJECT : authorizes
   GITLAB_CONNECTION ||--o{ PROJECT : authorizes
+  TEAM ||--|| CLOUDFLARE_CONNECTION : has
   TEAM ||--o{ STORAGE : owns
   STORAGE ||--o{ STORAGE_PROJECT : links
   PROJECT ||--o{ STORAGE_PROJECT : uses
@@ -222,6 +223,7 @@ Notes:
 - Rate limiting: Redis-based sliding window rate limiter middleware (configurable via RATE_LIMIT_* env vars). Exempts health checks and static assets.
 - TLS: ACME via Traefik; DISABLE_TLS option for reverse proxy setups (Cloudflare Zero Trust, external LB).
 - SSO/OIDC: generic OIDC provider support for enterprise identity providers.
+- Cloudflare DNS: team-level Cloudflare API connection for automated DNS management. Custom domains get CNAME/A records created via Cloudflare API — no dedicated IP or port-forwarding needed. Cloudflare proxy (orange cloud) routes traffic through Cloudflare to the server.
 
 ## Scaling
 

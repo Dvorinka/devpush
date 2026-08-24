@@ -239,6 +239,34 @@
                   <p>{{ _("This domain has been disabled, most likely because the environment it was associated with was deleted. Please select a new environment.") }}</p>
                 {% else %}
                   {% set env_id_hostname = project.slug + '-env-id-' + domain.environment_id + '.' + deploy_domain %}
+
+                  {# Cloudflare automated DNS option #}
+                  {% if team.cloudflare_connection %}
+                    <div class="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 mb-3">
+                      <div class="flex items-start gap-x-2">
+                        {% include "icons/cloud.svg" %}
+                        <div class="flex-1">
+                          <p class="font-medium text-sm">{{ _("Auto-configure via Cloudflare") }}</p>
+                          <p class="text-muted-foreground text-sm">{{ _("Your team has a Cloudflare connection. /dev/push can create the DNS record automatically — no manual configuration needed.") }}</p>
+                          <form
+                            class="mt-2"
+                            method="post"
+                            action="{{ rel_url_for('cloudflare_assign_dns', team_slug=team.slug, domain_id=domain.id) }}"
+                            hx-post="{{ rel_url_for('cloudflare_assign_dns', team_slug=team.slug, domain_id=domain.id) }}"
+                            hx-swap="none"
+                            hx-disabled-elt="find button"
+                          >
+                            <button type="submit" class="btn-sm-primary">
+                              {% include "icons/cloud.svg" %}
+                              {{ _('Auto-configure DNS') }}
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  {% endif %}
+
+                  {# Manual DNS configuration instructions #}
                   {% if domain.is_apex %}
                     <p>{{ _('Add a <code>ANAME</code> or <code>ALIAS</code> record at your domain provider:') | safe }}</p>
                   {% else %}
