@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 
 from db import get_db
 from dependencies import get_queue
@@ -178,7 +178,7 @@ async def trigger_deploy(
     await db.commit()
 
     # Queue deployment job
-    await job_queue.enqueue_job("deploy_start", deployment.id)
+    await job_queue.enqueue_job("start_deployment", deployment.id)
 
     logger.info(
         f"Deployment triggered via API: project={project.name}, "

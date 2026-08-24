@@ -17,6 +17,21 @@
 {{ render_build_and_deploy(build_and_deploy_form, presets, runners, init_values=false) }}
   </section>
 
+  {% if remote_nodes %}
+  <section class="space-y-2">
+    <label class="label">{{ _('Deployment node') }}</label>
+    <select name="remote_node_id" class="input" onchange="this.form.closest('form')._x_data.changed = true">
+      <option value="">{{ _('Local node (default)') }}</option>
+      {% for node in remote_nodes %}
+        <option value="{{ node.id }}" {{ 'selected' if project.remote_node_id == node.id else '' }}>
+          {{ node.name }} ({{ node.host }})
+        </option>
+      {% endfor %}
+    </select>
+    <p class="text-muted-foreground text-xs">{{ _('Select a remote node to deploy this project on a different server.') }}</p>
+  </section>
+  {% endif %}
+
   <footer class="flex justify-end gap-x-2">
     <button type="button" class="btn-sm-ghost"
       hx-get="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='build_and_deploy') }}"

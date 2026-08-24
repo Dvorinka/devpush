@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from authlib.jose import jwt
 
 from utils import storage as storage_utils

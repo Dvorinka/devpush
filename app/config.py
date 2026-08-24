@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     github_app_webhook_secret: str = ""
     github_app_client_id: str = ""
     github_app_client_secret: str = ""
+    github_enterprise_url: str = ""
+    github_enterprise_api_url: str = ""
     gitea_webhook_secret: str = ""
     gitlab_webhook_secret: str = ""
     google_client_id: str = ""

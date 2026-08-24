@@ -1,27 +1,15 @@
-import logging
-from arq import cron
-from arq.connections import RedisSettings
-from workers.tasks.deployment import (
-    start_deployment,
-    reconcile_edge_network,
-    finalize_deployment,
-    fail_deployment,
-    delete_container,
-    cleanup_inactive_containers,
-)
-from workers.tasks.project import delete_project
-from workers.tasks.reconcile import reconcile_deployments_tick
-from workers.tasks.storage import provision_storage, deprovision_storage, reset_storage
-from workers.tasks.team import delete_team
-from workers.tasks.user import delete_user
-from workers.tasks.cron import cron_tick
-from workers.tasks.registry import (
-    pull_runner_image,
-    pull_all_runner_images,
-    clear_runner_image,
-    clear_all_runner_images,
-)
+"""Taskiq worker configuration.
 
+Replaces the ARQ WorkerSettings. Tasks are registered in workers/broker.py.
+Cron jobs are handled by a scheduler task that runs alongside the worker.
+"""
+
+import asyncio
+import logging
+
+from workers.broker import broker
+from workers.tasks.reconcile import reconcile_deployments_tick
+from workers.tasks.cron import cron_tick
 from config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -29,53 +17,37 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
-def _build_reconcile_cron() -> list:
+async def _reconcile_scheduler():
+    """Run reconcile_deployments_tick on a fixed interval."""
     interval = max(1, settings.reconcile_interval_seconds)
-    if interval < 60 and 60 % interval == 0:
-        seconds = set(range(0, 60, interval))
-        return [cron(reconcile_deployments_tick, second=seconds)]
-    minutes = max(1, interval // 60)
-    if interval % 60 != 0:
-        logger.warning(
-            "RECONCILE_INTERVAL_SECONDS=%s is not a clean minute; rounding to %s minute(s).",
-            interval,
-            minutes,
-        )
-    minute_values = set(range(0, 60, minutes))
-    return [cron(reconcile_deployments_tick, minute=minute_values, second=0)]
+    logger.info(f"Reconcile scheduler started with interval={interval}s")
+    while True:
+        try:
+            await reconcile_deployments_tick(None)
+        except Exception as e:
+            logger.error(f"Reconcile tick failed: {e}", exc_info=True)
+        await asyncio.sleep(interval)
 
 
-async def startup(ctx):
-    await reconcile_edge_network(ctx)
+async def _cron_scheduler():
+    """Run cron_tick every 5 minutes."""
+    logger.info("Cron scheduler started (5 min interval)")
+    while True:
+        try:
+            await cron_tick(None)
+        except Exception as e:
+            logger.error(f"Cron tick failed: {e}", exc_info=True)
+        await asyncio.sleep(300)
 
 
-class WorkerSettings:
-    functions = [
-        start_deployment,
-        reconcile_edge_network,
-        finalize_deployment,
-        fail_deployment,
-        delete_user,
-        delete_team,
-        delete_project,
-        cleanup_inactive_containers,
-        delete_container,
-        provision_storage,
-        deprovision_storage,
-        reset_storage,
-        pull_runner_image,
-        pull_all_runner_images,
-        clear_runner_image,
-        clear_all_runner_images,
-        reconcile_deployments_tick,
-        cron_tick,
-    ]
-    cron_jobs = _build_reconcile_cron() + [cron(cron_tick, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}, second=0)]
-    redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    max_jobs = 8
-    job_timeout_seconds = settings.job_timeout_seconds
-    job_completion_wait_seconds = settings.job_completion_wait_seconds
-    max_tries = settings.job_max_tries
-    health_check_interval = 65  # Greater than 60s to avoid health check timeout
-    allow_abort_jobs = True
-    on_startup = startup
+async def startup():
+    """Called when the taskiq worker starts."""
+    from workers.tasks.deployment import reconcile_edge_network
+    await reconcile_edge_network({"broker": broker})
+    # Start scheduler tasks
+    asyncio.create_task(_reconcile_scheduler())
+    asyncio.create_task(_cron_scheduler())
+
+
+# Register startup hook
+broker.on_startup(startup)

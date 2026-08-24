@@ -1,0 +1,83 @@
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Remote Nodes") }}</h2>
+    <p>{{ _("Add remote Docker nodes to distribute deployments across multiple servers.") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if remote_nodes %}
+    <div class="space-y-2">
+      {% for node in remote_nodes %}
+      <div class="flex items-center justify-between border rounded-lg px-4 py-3">
+        <div class="flex items-center gap-x-3 min-w-0">
+          <span class="font-medium text-sm">{{ node.name }}</span>
+          <span class="font-mono text-xs text-muted-foreground">{{ node.host }}</span>
+          <span class="font-mono text-xs text-muted-foreground truncate">{{ node.docker_url }}</span>
+          {% if node.status == 'online' %}
+            <span class="text-green-600 text-xs">{{ _("Online") }}</span>
+          {% elif node.status == 'offline' %}
+            <span class="text-destructive text-xs">{{ _("Offline") }}</span>
+          {% else %}
+            <span class="text-muted-foreground text-xs">{{ node.status }}</span>
+          {% endif %}
+        </div>
+        <div class="flex items-center gap-x-2">
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="check_node" />
+            <input type="hidden" name="node_id" value="{{ node.id }}" />
+            <button type="submit" class="btn-sm-ghost">{{ _("Check") }}</button>
+          </form>
+          <form method="post" class="inline" hx-confirm="{{ _('Delete this remote node?') }}">
+            <input type="hidden" name="action" value="delete_node" />
+            <input type="hidden" name="node_id" value="{{ node.id }}" />
+            <button type="submit" class="btn-sm-ghost text-destructive hover:bg-destructive/10">{{ _("Delete") }}</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-6">
+      {{ _("No remote nodes configured. All deployments run on the local node.") }}
+    </div>
+    {% endif %}
+
+    <form method="post" class="space-y-3 border-t pt-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Name") }}</label>
+          <input type="text" name="name" placeholder="node-eu-1" class="input w-full" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Host") }}</label>
+          <input type="text" name="host" placeholder="eu1.example.com" class="input w-full" required />
+        </div>
+      </div>
+      <div class="space-y-1">
+        <label class="text-sm text-muted-foreground">{{ _("Docker URL") }}</label>
+        <input type="text" name="docker_url" placeholder="tcp://eu1.example.com:2376" class="input w-full font-mono text-[13px]" required />
+        <p class="text-muted-foreground text-xs">{{ _("Use tcp:// for plain or tls:// for TLS-secured Docker daemons.") }}</p>
+      </div>
+      <details class="space-y-2">
+        <summary class="text-sm text-muted-foreground cursor-pointer">{{ _("TLS settings (optional)") }}</summary>
+        <div class="space-y-2 pt-2">
+          <div class="space-y-1">
+            <label class="text-xs text-muted-foreground">{{ _("TLS CA certificate") }}</label>
+            <textarea name="tls_ca" rows="2" class="input w-full font-mono text-xs" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-muted-foreground">{{ _("TLS client certificate") }}</label>
+            <textarea name="tls_cert" rows="2" class="input w-full font-mono text-xs" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-muted-foreground">{{ _("TLS client key") }}</label>
+            <textarea name="tls_key" rows="2" class="input w-full font-mono text-xs" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+          </div>
+        </div>
+      </details>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_node">{{ _("Add node") }}</button>
+      </div>
+    </form>
+  </section>
+</div>

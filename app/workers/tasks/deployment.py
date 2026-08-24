@@ -22,7 +22,7 @@ from dependencies import (
 )
 from config import get_settings
 from sqlalchemy.orm import selectinload
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from services.deployment import DeploymentService
 from services.registry import RegistryService
 from services.loki import LokiService
@@ -124,7 +124,12 @@ async def start_deployment(ctx, deployment_id: str):
             loki = LokiService()
 
             container = None
-            async with aiodocker.Docker(url=settings.docker_host) as docker_client:
+            # Resolve Docker URL — use remote node if project has one assigned
+            from services.remote_node import RemoteNodeService
+            docker_url = await RemoteNodeService.get_docker_url_for_project(
+                deployment.project, settings
+            )
+            async with aiodocker.Docker(url=docker_url) as docker_client:
                 # Mark deployment as in-progress
                 await DeploymentService.update_status(
                     db,

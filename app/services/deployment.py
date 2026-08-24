@@ -9,8 +9,8 @@ from pathlib import Path
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from redis.asyncio import Redis
-from arq.connections import ArqRedis
-from arq.jobs import Job
+from workers.queue import TaskiqQueue as ArqRedis
+from workers.queue import Job
 
 from models import Deployment, Alias, Project, User, Domain, Storage, StorageProject, RedirectRule
 from utils.environment import get_environment_for_branch

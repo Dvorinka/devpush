@@ -5,7 +5,7 @@ from sqlalchemy.orm import joinedload
 from starlette.responses import RedirectResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, insert
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from typing import Any
 from authlib.jose import jwt
 from datetime import timedelta

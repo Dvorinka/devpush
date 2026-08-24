@@ -7,7 +7,8 @@ from email.utils import parsedate_to_datetime
 
 class GitHubService:
     def __init__(
-        self, client_id: str, client_secret: str, app_id: str, private_key: str
+        self, client_id: str, client_secret: str, app_id: str, private_key: str,
+        enterprise_api_url: str = "",
     ):
         self.client_id = client_id
         self.client_secret = client_secret
@@ -17,6 +18,8 @@ class GitHubService:
         self._jwt_expires_at = None
         self._time_offset = None
         self._time_offset_checked_at = None
+        # Support GitHub Enterprise via custom API URL
+        self.api_base = enterprise_api_url.rstrip("/") if enterprise_api_url else "https://api.github.com"
 
     def _check_time_offset(self) -> int:
         """Check time offset between server and GitHub. Returns offset in seconds."""
@@ -30,7 +33,7 @@ class GitHubService:
             return self._time_offset
 
         try:
-            response = httpx.get("https://api.github.com", timeout=5.0)
+            response = httpx.get(self.api_base, timeout=5.0)
             if "Date" in response.headers:
                 github_time = parsedate_to_datetime(response.headers["Date"])
                 github_timestamp = int(github_time.timestamp())
@@ -85,7 +88,7 @@ class GitHubService:
     ) -> tuple[str, str, str | None]:
         """Get user ID and username from GitHub."""
         response = httpx.get(
-            "https://api.github.com/user",
+            self.api_base + "/user",
             headers={"Authorization": f"Bearer {user_access_token}"},
         )
         response.raise_for_status()
@@ -95,7 +98,7 @@ class GitHubService:
     async def get_user_primary_email(self, user_access_token: str) -> str | None:
         """Get user's primary verified email."""
         response = httpx.get(
-            "https://api.github.com/user/emails",
+            self.api_base + "/user/emails",
             headers={"Authorization": f"Bearer {user_access_token}"},
         )
         response.raise_for_status()
@@ -114,7 +117,7 @@ class GitHubService:
 
         while True:
             response = httpx.get(
-                "https://api.github.com/user/installations",
+                self.api_base + "/user/installations",
                 headers={"Authorization": f"Bearer {user_access_token}"},
                 params={"per_page": per_page, "page": page},
             )
@@ -145,7 +148,7 @@ class GitHubService:
 
         while True:
             response = httpx.get(
-                f"https://api.github.com/user/installations/{installation_id}/repositories",
+                f"{self.api_base}/user/installations/{installation_id}/repositories",
                 headers={"Authorization": f"Bearer {user_access_token}"},
                 params={"per_page": per_page, "page": page},
             )
@@ -171,7 +174,7 @@ class GitHubService:
     ) -> list[dict]:
         """Search repositories for a specific owner."""
         response = httpx.get(
-            "https://api.github.com/search/repositories",
+            self.api_base + "/search/repositories",
             params={
                 "q": f"{keywords} in:name org:{owner} fork:true".strip(),
                 "per_page": per_page,
@@ -186,7 +189,7 @@ class GitHubService:
     async def get_repository(self, user_access_token: str, repo_id: int) -> dict:
         """Get a repository by its ID."""
         response = httpx.get(
-            f"https://api.github.com/repositories/{repo_id}",
+            f"{self.api_base}/repositories/{repo_id}",
             headers={"Authorization": f"Bearer {user_access_token}"},
         )
         response.raise_for_status()
@@ -197,7 +200,7 @@ class GitHubService:
     ) -> list:
         """Get branches for a repository."""
         response = httpx.get(
-            f"https://api.github.com/repositories/{repo_id}/branches",
+            f"{self.api_base}/repositories/{repo_id}/branches",
             headers={"Authorization": f"Bearer {user_access_token}"},
         )
         response.raise_for_status()
@@ -229,7 +232,7 @@ class GitHubService:
             params["q"] = search
 
         response = httpx.get(
-            f"https://api.github.com/repositories/{repo_id}/commits",
+            f"{self.api_base}/repositories/{repo_id}/commits",
             headers={"Authorization": f"Bearer {user_access_token}"},
             params=params,
         )
@@ -247,7 +250,7 @@ class GitHubService:
         Get details for a specific commit by its SHA.
         If branch is specified, it's used for validation but not in the URL.
         """
-        url = f"https://api.github.com/repositories/{repo_id}/commits/{commit_sha}"
+        url = f"{self.api_base}/repositories/{repo_id}/commits/{commit_sha}"
 
         params = {}
         if branch:
@@ -262,7 +265,7 @@ class GitHubService:
     async def get_installation(self, installation_id: str) -> dict:
         """Get installation details from GitHub."""
         response = httpx.get(
-            f"https://api.github.com/app/installations/{installation_id}",
+            f"{self.api_base}/app/installations/{installation_id}",
             headers={"Authorization": f"Bearer {self.jwt_token}"},
         )
         response.raise_for_status()
@@ -273,7 +276,7 @@ class GitHubService:
     ) -> dict[str, Any]:
         """Get an installation access token."""
         response = httpx.post(
-            f"https://api.github.com/app/installations/{installation_id}/access_tokens",
+            f"{self.api_base}/app/installations/{installation_id}/access_tokens",
             headers={"Authorization": f"Bearer {self.jwt_token}"},
         )
         response.raise_for_status()
@@ -284,7 +287,7 @@ class GitHubService:
     ) -> list[dict]:
         """Get repositories for a specific installation."""
         response = httpx.get(
-            "https://api.github.com/installation/repositories",
+            self.api_base + "/installation/repositories",
             headers={"Authorization": f"Bearer {installation_access_token}"},
         )
         response.raise_for_status()
@@ -293,7 +296,7 @@ class GitHubService:
     async def get_repository_installation(self, repo_full_name: str) -> dict:
         """Retrieve the GitHub App installation details for a given repository."""
         response = httpx.get(
-            f"https://api.github.com/repos/{repo_full_name}/installation",
+            f"{self.api_base}/repos/{repo_full_name}/installation",
             headers={"Authorization": f"Bearer {self.jwt_token}"},
         )
         response.raise_for_status()
@@ -317,7 +320,7 @@ class GitHubService:
         Returns:
             Tree object with array of file paths
         """
-        url = f"https://api.github.com/repositories/{repo_id}/git/trees/{sha}"
+        url = f"{self.api_base}/repositories/{repo_id}/git/trees/{sha}"
         if recursive:
             url += "?recursive=1"
 
@@ -349,7 +352,7 @@ class GitHubService:
         """
         try:
             response = httpx.get(
-                f"https://api.github.com/repositories/{repo_id}/contents/{path}?ref={ref}",
+                f"{self.api_base}/repositories/{repo_id}/contents/{path}?ref={ref}",
                 headers={"Authorization": f"Bearer {user_access_token}"},
                 timeout=10.0,
             )

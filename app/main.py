@@ -2,8 +2,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from arq import create_pool
-from arq.connections import RedisSettings
+from workers.queue import create_queue
 from fastapi import FastAPI, Request, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,7 +17,7 @@ from config import get_settings, Settings
 from db import get_db, AsyncSessionLocal
 from dependencies import get_current_user, TemplateResponse
 from models import User, Team, Deployment, Project
-from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api, ai_chat, cloudflare, bitbucket
+from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api, ai_chat, cloudflare, bitbucket, mcp
 from services.loki import LokiService
 from utils.urls import get_relative_url
 
@@ -42,8 +41,10 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    app.state.redis_pool = await create_pool(redis_settings)
+    redis_settings = settings.redis_url
+    app.state.redis_pool = await create_queue(redis_settings)
+    from workers.broker import broker
+    await broker.startup()
     app.state.loki_service = LokiService()
     try:
         yield
@@ -51,6 +52,8 @@ async def lifespan(app: FastAPI):
         try:
             await app.state.loki_service.client.aclose()
             await app.state.redis_pool.close()
+            from workers.broker import broker
+            await broker.shutdown()
         except Exception:
             pass
 
@@ -243,6 +246,7 @@ app.include_router(api.router)
 app.include_router(ai_chat.router)
 app.include_router(cloudflare.router)
 app.include_router(bitbucket.router)
+app.include_router(mcp.router)
 
 
 @app.exception_handler(404)

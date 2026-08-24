@@ -6,7 +6,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from redis.asyncio import Redis
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 
 from dependencies import (
     get_current_user,

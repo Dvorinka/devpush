@@ -9,7 +9,7 @@ from starlette.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
 from sqlalchemy.orm import selectinload
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from pathlib import Path
 
 from config import Settings, get_settings
@@ -22,7 +22,7 @@ from dependencies import (
     get_queue,
 )
 from db import get_db
-from models import User, Allowlist, AuditLog
+from models import User, Allowlist, AuditLog, RemoteNode
 from utils.pagination import paginate
 from services.registry import RegistryService
 from forms.admin import (
@@ -607,6 +607,68 @@ async def admin_settings(
     )
     audit_logs = audit_result.scalars().all()
 
+    # Remote nodes
+    if fragment == "remote_nodes" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_node":
+            name = form_data.get("name", "").strip()
+            host = form_data.get("host", "").strip()
+            docker_url = form_data.get("docker_url", "").strip()
+            if name and host and docker_url:
+                node = RemoteNode(name=name, host=host, docker_url=docker_url)
+                tls_ca = form_data.get("tls_ca", "").strip()
+                tls_cert = form_data.get("tls_cert", "").strip()
+                tls_key = form_data.get("tls_key", "").strip()
+                if tls_ca:
+                    node.tls_ca = tls_ca
+                if tls_cert:
+                    node.tls_cert = tls_cert
+                if tls_key:
+                    node.tls_key = tls_key
+                db.add(node)
+                await db.commit()
+                flash(request, _("Remote node added."), "success")
+            else:
+                flash(request, _("Name, host, and Docker URL are required."), "error")
+        elif action == "delete_node":
+            node_id = form_data.get("node_id")
+            if node_id:
+                node = await db.get(RemoteNode, node_id)
+                if node:
+                    await db.delete(node)
+                    await db.commit()
+                    flash(request, _("Remote node deleted."), "success")
+        elif action == "check_node":
+            node_id = form_data.get("node_id")
+            if node_id:
+                node = await db.get(RemoteNode, node_id)
+                if node:
+                    from services.remote_node import RemoteNodeService
+                    healthy = await RemoteNodeService.check_node_health(node.docker_url)
+                    node.status = "online" if healthy else "offline"
+                    await db.commit()
+                    flash(request, _("Node is %s") % ("online" if healthy else "offline"), "success" if healthy else "warning")
+
+        if request.headers.get("HX-Request"):
+            nodes_result = await db.execute(
+                select(RemoteNode).order_by(RemoteNode.created_at.desc())
+            )
+            remote_nodes = nodes_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="admin/partials/_settings-remote-nodes.html",
+                context={
+                    "current_user": current_user,
+                    "remote_nodes": remote_nodes,
+                },
+            )
+
+    nodes_result = await db.execute(
+        select(RemoteNode).order_by(RemoteNode.created_at.desc())
+    )
+    remote_nodes = nodes_result.scalars().all()
+
     overrides_mtime = (
         registry_service.overrides_path.stat().st_mtime
         if registry_service.overrides_path.exists()
@@ -641,5 +703,6 @@ async def admin_settings(
             "registry_state": registry_state,
             "registry_overrides_updated_at": registry_overrides_updated_at,
             "audit_logs": audit_logs,
+            "remote_nodes": remote_nodes,
         },
     )

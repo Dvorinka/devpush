@@ -542,6 +542,9 @@ class Project(Base):
         default="active",
     )
     team_id: Mapped[str] = mapped_column(ForeignKey("team.id"), index=True)
+    remote_node_id: Mapped[str | None] = mapped_column(
+        ForeignKey("remote_node.id", ondelete="SET NULL"), nullable=True
+    )
 
     # Relationships
     github_installation: Mapped[GithubInstallation | None] = relationship(
@@ -1704,3 +1707,92 @@ class BitbucketConnection(Base):
     def token(self, value: str):
         fernet = get_fernet()
         self._token = fernet.encrypt(value.encode()).decode()
+
+
+class RemoteNode(Base):
+    """Remote Docker node for deploying applications.
+
+    Stores connection details for remote Docker daemons, allowing
+    deployments to be distributed across multiple nodes.
+    """
+
+    __tablename__: str = "remote_node"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    host: Mapped[str] = mapped_column(String(255), nullable=False)
+    docker_url: Mapped[str] = mapped_column(String(255), nullable=False)
+    _tls_ca: Mapped[str | None] = mapped_column("tls_ca", Text, nullable=True)
+    _tls_cert: Mapped[str | None] = mapped_column("tls_cert", Text, nullable=True)
+    _tls_key: Mapped[str | None] = mapped_column("tls_key", Text, nullable=True)
+    labels: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(
+        SQLAEnum("online", "offline", "disabled", name="remote_node_status"),
+        nullable=False,
+        default="online",
+    )
+    max_deployments: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    @property
+    def tls_ca(self) -> str | None:
+        if self._tls_ca:
+            fernet = get_fernet()
+            return fernet.decrypt(self._tls_ca.encode()).decode()
+        return None
+
+    @tls_ca.setter
+    def tls_ca(self, value: str | None):
+        if value:
+            fernet = get_fernet()
+            self._tls_ca = fernet.encrypt(value.encode()).decode()
+        else:
+            self._tls_ca = None
+
+    @property
+    def tls_cert(self) -> str | None:
+        if self._tls_cert:
+            fernet = get_fernet()
+            return fernet.decrypt(self._tls_cert.encode()).decode()
+        return None
+
+    @tls_cert.setter
+    def tls_cert(self, value: str | None):
+        if value:
+            fernet = get_fernet()
+            self._tls_cert = fernet.encrypt(value.encode()).decode()
+        else:
+            self._tls_cert = None
+
+    @property
+    def tls_key(self) -> str | None:
+        if self._tls_key:
+            fernet = get_fernet()
+            return fernet.decrypt(self._tls_key.encode()).decode()
+        return None
+
+    @tls_key.setter
+    def tls_key(self, value: str | None):
+        if value:
+            fernet = get_fernet()
+            self._tls_key = fernet.encrypt(value.encode()).decode()
+        else:
+            self._tls_key = None
+
+    @property
+    def is_local(self) -> bool:
+        """Check if this is the local node."""
+        return self.docker_url == "" or self.docker_url.startswith("docker-proxy")
+
+    def get_docker_url(self, settings) -> str:
+        """Get the Docker URL to use for this node."""
+        if self.is_local:
+            return settings.docker_host
+        return self.docker_url

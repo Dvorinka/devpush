@@ -2,7 +2,7 @@ import asyncio
 import logging
 import aiodocker
 from sqlalchemy import select, exc, inspect
-from arq.connections import ArqRedis, RedisSettings, create_pool
+from workers.queue import TaskiqQueue as ArqRedis, create_queue
 import httpx
 from datetime import datetime, timezone
 from config import get_settings
@@ -212,8 +212,7 @@ async def monitor():
     """Monitors the status of deployments."""
     logger.info("Deployment monitor started")
     settings = get_settings()
-    redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    redis_pool = await create_pool(redis_settings)
+    redis_pool = await create_queue(settings.redis_url)
 
     async with AsyncSessionLocal() as db:
         async with aiodocker.Docker(url=settings.docker_host) as docker_client:

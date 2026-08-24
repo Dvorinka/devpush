@@ -272,8 +272,31 @@ def upgrade() -> None:
     )
     op.create_index("ix_bitbucket_connection_user_id", "bitbucket_connection", ["user_id"])
 
+    op.create_table(
+        "remote_node",
+        sa.Column("id", sa.String(32), nullable=False),
+        sa.Column("name", sa.String(100), nullable=False),
+        sa.Column("host", sa.String(255), nullable=False),
+        sa.Column("docker_url", sa.String(255), nullable=False),
+        sa.Column("tls_ca", sa.Text(), nullable=True),
+        sa.Column("tls_cert", sa.Text(), nullable=True),
+        sa.Column("tls_key", sa.Text(), nullable=True),
+        sa.Column("labels", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column("status", sa.Enum("online", "offline", "disabled", name="remote_node_status"), nullable=False, server_default="online"),
+        sa.Column("max_deployments", sa.Integer(), nullable=False, server_default="10"),
+        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.PrimaryKeyConstraint("id"),
+    )
+
+    op.add_column("project", sa.Column("remote_node_id", sa.String(32), sa.ForeignKey("remote_node.id", ondelete="SET NULL"), nullable=True))
+    op.create_index("ix_project_remote_node_id", "project", ["remote_node_id"])
+
 
 def downgrade() -> None:
+    op.drop_index("ix_project_remote_node_id", table_name="project")
+    op.drop_column("project", "remote_node_id")
+    op.drop_table("remote_node")
     op.drop_index("ix_bitbucket_connection_user_id", table_name="bitbucket_connection")
     op.drop_table("bitbucket_connection")
     op.drop_index("ix_queue_worker_project_id", table_name="queue_worker")

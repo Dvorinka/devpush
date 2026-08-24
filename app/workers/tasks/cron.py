@@ -3,12 +3,12 @@
 import logging
 from datetime import datetime, timezone, timedelta
 
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from sqlalchemy import select, update as sa_update
-from sqlalchemy.ext.asyncio import AsyncSessionLocal
+from db import AsyncSessionLocal
 
 from config import get_settings
-from db import get_redis_client
+from dependencies import get_redis_client
 from models import CronJob, Project, Deployment
 from services.deployment import DeploymentService
 

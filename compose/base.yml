@@ -62,7 +62,7 @@ services:
       - ${DATA_DIR:-../data}:/data
     healthcheck:
       test:
-        ["CMD", "uv", "run", "arq", "--check", "workers.jobs.WorkerSettings"]
+        ["CMD", "python", "-c", "import workers.broker; print('ok')"]
       interval: 10s
       timeout: 5s
       retries: 3

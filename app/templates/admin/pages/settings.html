@@ -15,6 +15,7 @@
       <a href="#users" class="btn-sm-ghost justify-start">{{ _("Users") }}</a>
       <a href="#allowlist" class="btn-sm-ghost justify-start">{{ _("Allowlist") }}</a>
       <a href="#registry" class="btn-sm-ghost justify-start">{{ _("Registry") }}</a>
+      <a href="#remote-nodes" class="btn-sm-ghost justify-start">{{ _("Remote nodes") }}</a>
       <a href="#audit" class="btn-sm-ghost justify-start">{{ _("Audit log") }}</a>
     </nav>
 
@@ -30,6 +31,9 @@
       </section>
       <section class="relative rounded-xl scroll-mt-[101px]" id="registry">
         {% include "admin/partials/_settings-registry.html" %}
+      </section>
+      <section class="relative rounded-xl scroll-mt-[101px]" id="remote-nodes">
+        {% include "admin/partials/_settings-remote-nodes.html" %}
       </section>
       <section class="relative rounded-xl scroll-mt-[101px]" id="audit">
         {% include "admin/partials/_settings-audit.html" %}

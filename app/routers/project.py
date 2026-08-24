@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from datetime import datetime, timedelta, timezone
 from redis.asyncio import Redis
-from arq.connections import ArqRedis
+from workers.queue import TaskiqQueue as ArqRedis
 from urllib.parse import urlparse, parse_qs
 import logging
 import os
@@ -48,6 +48,7 @@ from models import (
     CronJob,
     ProjectPermission,
     QueueWorker,
+    RemoteNode,
     utc_now,
 )
 from forms.project import (
@@ -2123,6 +2124,12 @@ async def project_settings(
             }
             project_config.pop("image", None)
             project.config = project_config
+
+            # Remote node assignment
+            form_data = await request.form()
+            remote_node_id = form_data.get("remote_node_id", "").strip()
+            project.remote_node_id = remote_node_id if remote_node_id else None
+
             await db.commit()
             flash(request, _("Build & Deploy settings updated."), "success")
 
@@ -2140,6 +2147,7 @@ async def project_settings(
                     "presets": enabled_presets,
                     "runners": enabled_runners,
                     "is_runner_valid": is_runner_valid,
+                    "remote_nodes": remote_nodes,
                 },
             )
 
@@ -2889,6 +2897,14 @@ async def project_settings(
     )
     queue_workers = qw_result.scalars().all()
 
+    # Remote nodes (for deployment target selector)
+    rn_result = await db.execute(
+        select(RemoteNode).where(
+            RemoteNode.status == "online",
+        ).order_by(RemoteNode.name)
+    )
+    remote_nodes = rn_result.scalars().all()
+
     # Load Cloudflare connection for the team
     cf_result = await db.execute(
         select(CloudflareConnection).where(CloudflareConnection.team_id == team.id)
@@ -2945,6 +2961,7 @@ async def project_settings(
             "project_permissions": project_permissions,
             "team_members": team_members,
             "queue_workers": queue_workers,
+            "remote_nodes": remote_nodes,
         },
     )
 
