@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         "An open-source platform to build and deploy any app from a Git repository."
     )
     url_scheme: str = "https"
+    disable_tls: bool = False
     app_hostname: str = ""
     deploy_domain: str = ""
     github_app_id: str = ""
@@ -111,7 +112,12 @@ def get_settings():
     settings = Settings()
 
     # Set URL scheme based on environment
-    settings.url_scheme = "http" if settings.env == "development" else "https"
+    if settings.env == "development":
+        settings.url_scheme = "http"
+    elif settings.disable_tls:
+        settings.url_scheme = "http"
+    else:
+        settings.url_scheme = "https"
 
     # CPU default/max normalization
     if settings.default_cpus is not None and settings.default_cpus <= 0:
