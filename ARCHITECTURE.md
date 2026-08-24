@@ -95,8 +95,11 @@ Notes:
 ### App (FastAPI)
 
 - Web app and webhook API, allowing users to login and manage teams/projects/deployments.
-- Processes GitHub webhooks; creates deployments; serves SSE for project updates and deployment logs.
-- Files: `app/main.py`, `app/routers/*`, `app/services/*`, `app/models.py`.
+- Processes GitHub, Gitea, and GitLab webhooks; creates deployments; serves SSE for project updates and deployment logs.
+- Authentication: magic link, Google OAuth, and generic OIDC/SSO (Keycloak, Auth0, Okta, Dex).
+- Rate limiting: Redis-based sliding window middleware (configurable via env vars).
+- AI chat: optional in-app help widget backed by any OpenAI-compatible API.
+- Files: `app/main.py`, `app/routers/*`, `app/services/*`, `app/models.py`, `app/middleware/rate_limit.py`.
 
 ### Workers
 
@@ -130,6 +133,14 @@ Notes:
 ### Redis
 
 - ARQ job queue and Redis Streams for real‑time updates to the UI.
+- Rate limiting: sliding window counters per IP address.
+
+### Storage
+
+- Per-team provisionable storage: databases (SQLite, PostgreSQL, MongoDB), volumes (persistent file storage), and KV stores (Redis).
+- Docker-based databases (PostgreSQL, MongoDB) run in dedicated containers with per-storage networks and persistent data volumes.
+- Connection info (host, port, credentials) stored in `storage.config` and injected into deployment env vars.
+- SQLite databases are file-based under `DATA_DIR/storage/<team>/database/<name>/`.
 
 ### Loki
 
@@ -143,7 +154,9 @@ Notes:
 
 2) `start_deployment`
   - Create runner container (language image, env vars, resource limits, Traefik labels; Alloy tails container logs).
+  - Mount per-project dependency cache volume (npm, pip, bun, go mod, composer, cargo).
   - Inside container: clone repo at commit, run optional build/pre‑deploy commands, then start app.
+  - Advanced options: override_image (skip runner, use external image), dockerfile_path (build from Dockerfile), entrypoint (override start command).
   - Mark deployment `in_progress`, set `container_id=…`, emit Redis Stream update.
 
 3) Monitor
@@ -172,6 +185,11 @@ erDiagram
   DEPLOYMENT ||--o{ ALIAS : exposes
   PROJECT ||--o{ DOMAIN : maps
   GITHUB_INSTALLATION ||--o{ PROJECT : authorizes
+  GITEA_CONNECTION ||--o{ PROJECT : authorizes
+  GITLAB_CONNECTION ||--o{ PROJECT : authorizes
+  TEAM ||--o{ STORAGE : owns
+  STORAGE ||--o{ STORAGE_PROJECT : links
+  PROJECT ||--o{ STORAGE_PROJECT : uses
 ```
 
 Notes:
@@ -201,6 +219,9 @@ Notes:
 - Secrets: Fernet encryption for env vars and tokens.
 - Docker: access via socket proxy with limited capabilities; runner containers run as non‑root with resource limits.
 - Network isolation: each deployment gets its own edge network (`devpush_edge_<id>`); same-team deployments share a workspace network (`devpush_workspace_<team-id>`). Lateral movement between deployments is prevented. Traefik attaches to edge networks via a reconciliation job that survives container restarts.
+- Rate limiting: Redis-based sliding window rate limiter middleware (configurable via RATE_LIMIT_* env vars). Exempts health checks and static assets.
+- TLS: ACME via Traefik; DISABLE_TLS option for reverse proxy setups (Cloudflare Zero Trust, external LB).
+- SSO/OIDC: generic OIDC provider support for enterprise identity providers.
 
 ## Scaling
 
