@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     github_app_client_id: str = ""
     github_app_client_secret: str = ""
     gitea_webhook_secret: str = ""
+    gitlab_webhook_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
     oidc_client_id: str = ""

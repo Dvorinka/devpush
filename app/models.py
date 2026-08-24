@@ -309,6 +309,41 @@ class GiteaConnection(Base):
         return f"<GiteaConnection {self.base_url}>"
 
 
+class GitlabConnection(Base):
+    __tablename__: str = "gitlab_connection"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), index=True)
+    base_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    username: Mapped[str] = mapped_column(String(255), nullable=False)
+    _token: Mapped[str] = mapped_column("token", String(2048), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    user_rel: Mapped[User] = relationship()
+    projects: Mapped[list["Project"]] = relationship(
+        back_populates="gitlab_connection"
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "base_url", name="uq_gitlab_connection_user_url"),
+    )
+
+    @property
+    def token(self) -> str:
+        fernet = get_fernet()
+        return fernet.decrypt(self._token.encode()).decode()
+
+    @token.setter
+    def token(self, value: str):
+        fernet = get_fernet()
+        self._token = fernet.encrypt(value.encode()).decode()
+
+    @override
+    def __repr__(self):
+        return f"<GitlabConnection {self.base_url}>"
+
+
 class GithubInstallation(Base):
     __tablename__: str = "github_installation"
 
@@ -355,7 +390,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(100), index=True)
     has_avatar: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     repo_provider: Mapped[str] = mapped_column(
-        SQLAEnum("github", "gitea", name="repo_provider"),
+        SQLAEnum("github", "gitea", "gitlab", name="repo_provider"),
         nullable=False,
         default="github",
     )
@@ -376,6 +411,9 @@ class Project(Base):
     )
     gitea_connection_id: Mapped[int | None] = mapped_column(
         ForeignKey("gitea_connection.id"), nullable=True, index=True
+    )
+    gitlab_connection_id: Mapped[int | None] = mapped_column(
+        ForeignKey("gitlab_connection.id"), nullable=True, index=True
     )
     environments: Mapped[list[dict[str, str]]] = mapped_column(
         JSON, nullable=False, default=list
@@ -406,6 +444,9 @@ class Project(Base):
         back_populates="projects"
     )
     gitea_connection: Mapped[GiteaConnection | None] = relationship(
+        back_populates="projects"
+    )
+    gitlab_connection: Mapped[GitlabConnection | None] = relationship(
         back_populates="projects"
     )
     deployments: Mapped[list["Deployment"]] = relationship(back_populates="project")
@@ -788,7 +829,7 @@ class Deployment(Base):
     )
     project_id: Mapped[str] = mapped_column(ForeignKey("project.id"), index=True)
     repo_provider: Mapped[str] = mapped_column(
-        SQLAEnum("github", "gitea", name="repo_provider", create_type=False),
+        SQLAEnum("github", "gitea", "gitlab", name="repo_provider", create_type=False),
         nullable=False,
         default="github",
     )
