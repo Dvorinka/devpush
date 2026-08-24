@@ -61,7 +61,7 @@
       <div class="text-center">
         <h2 class="h4">{{ _('No results found.') }}</h2>
         <p class="text-muted-foreground mt-1">{{ _('Try different search terms or filters.') }}</p>
-        <a class="btn-sm mt-4" href="{{ url_for('team_storage', team_slug=team.slug) }}">
+        <a class="btn-sm mt-4" href="{{ rel_url_for('team_storage', team_slug=team.slug) }}">
           {{ _('Reset filters') }}
         </a>
       </div>
