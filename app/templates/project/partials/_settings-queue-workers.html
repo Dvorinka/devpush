@@ -1,0 +1,66 @@
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Queue & Worker") }}</h2>
+    <p>{{ _("Provision a Redis database and optional worker process for background job processing. REDIS_URL is injected as an environment variable.") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if queue_workers %}
+    <div class="space-y-2">
+      {% for qw in queue_workers %}
+      <div class="flex items-center justify-between border rounded-lg px-4 py-3">
+        <div class="flex items-center gap-x-3 min-w-0">
+          <span class="font-medium text-sm">{{ qw.name }}</span>
+          <span class="font-mono text-xs text-muted-foreground">redis db={{ qw.redis_db }}</span>
+          {% if qw.worker_command %}
+            <span class="font-mono text-xs text-muted-foreground truncate">{{ qw.worker_command }}</span>
+          {% endif %}
+          <span class="text-xs {{ 'text-green-600' if qw.status == 'active' else 'text-muted-foreground' }}">{{ qw.status }}</span>
+        </div>
+        <form
+          method="post"
+          action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='queue_workers') }}"
+          hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='queue_workers') }}"
+          hx-swap="outerHTML"
+          hx-confirm="{{ _('Delete this queue worker?') }}"
+          class="inline"
+        >
+          <input type="hidden" name="action" value="delete_queue_worker" />
+          <input type="hidden" name="qw_id" value="{{ qw.id }}" />
+          <button type="submit" class="btn-icon-sm-ghost text-destructive hover:bg-destructive/10" aria-label="{{ _('Delete') }}">
+            {% include "icons/trash-2.svg" %}
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-6">
+      {{ _("No queue workers configured.") }}
+    </div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='queue_workers') }}"
+      hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='queue_workers') }}"
+      hx-swap="outerHTML"
+      class="space-y-3 border-t pt-4"
+    >
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Name") }}</label>
+          <input type="text" name="name" placeholder="Background jobs" class="input w-full" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Worker command (optional)") }}</label>
+          <input type="text" name="worker_command" placeholder="python worker.py" class="input w-full font-mono text-[13px]" />
+        </div>
+      </div>
+      <p class="text-muted-foreground text-xs">{{ _("REDIS_URL will be available as an environment variable in your deployment. The worker command runs inside the deployment container.") }}</p>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_queue_worker">{{ _("Add queue worker") }}</button>
+      </div>
+    </form>
+  </section>
+</div>

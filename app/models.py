@@ -1295,6 +1295,51 @@ class TeamWebhook(Base):
             return True  # All projects
         return project_id in self.project_ids
 
+
+class ProjectWebhook(Base):
+    """Project-level webhook for project events (deploy, settings change, etc)."""
+
+    __tablename__: str = "project_webhook"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    _secret: Mapped[str | None] = mapped_column("secret", String(512), nullable=True)
+    events: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(
+        SQLAEnum("active", "disabled", name="project_webhook_status"),
+        nullable=False,
+        default="active",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        index=True, nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        index=True, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])
+
+    @property
+    def secret(self) -> str | None:
+        if self._secret:
+            fernet = get_fernet()
+            return fernet.decrypt(self._secret.encode()).decode()
+        return None
+
+    @secret.setter
+    def secret(self, value: str | None):
+        if value:
+            fernet = get_fernet()
+            self._secret = fernet.encrypt(value.encode()).decode()
+        else:
+            self._secret = None
+
     @override
     def __repr__(self):
         return f"<TeamWebhook {self.name}>"
@@ -1497,3 +1542,165 @@ class RedirectRule(Base):
     )
 
     project: Mapped[Project] = relationship(foreign_keys=[project_id])
+
+
+class CronJob(Base):
+    """Scheduled deployment trigger for a project."""
+
+    __tablename__: str = "cron_job"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    schedule: Mapped[str] = mapped_column(String(100), nullable=False)
+    branch: Mapped[str] = mapped_column(String(200), nullable=False, default="main")
+    environment_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])
+
+
+class ProjectPermission(Base):
+    """Per-project permission overrides for team members.
+
+    Allows granting or restricting access beyond the team-level role.
+    """
+
+    __tablename__: str = "project_permission"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(
+        SQLAEnum("owner", "admin", "creator", "member", name="project_permission_role"),
+        nullable=False,
+        default="member",
+    )
+    can_deploy: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    can_view_logs: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    can_manage_settings: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_manage_env_vars: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_manage_domains: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_delete: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+
+class ApiKey(Base):
+    """User-level API key for REST API access."""
+
+    __tablename__: str = "api_key"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    _token: Mapped[str] = mapped_column("token", String(128), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(
+        SQLAEnum("active", "revoked", name="api_key_status"),
+        nullable=False,
+        default="active",
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+    @staticmethod
+    def hash_token(raw: str) -> str:
+        import hashlib
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    @property
+    def token(self) -> str:
+        return self._token
+
+
+class QueueWorker(Base):
+    """Provisionable queue + worker resource for a project.
+
+    Creates a Redis database and optional worker container that processes
+    jobs from the project's queue.
+    """
+
+    __tablename__: str = "queue_worker"
+
+    id: Mapped[str] = mapped_column(
+        String(32), primary_key=True, default=lambda: token_hex(16)
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("project.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    redis_db: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    worker_command: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    worker_container_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(
+        SQLAEnum("pending", "active", "stopped", "error", name="queue_worker_status"),
+        nullable=False,
+        default="pending",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])
+
+
+class BitbucketConnection(Base):
+    """Per-user Bitbucket connection via PAT or OAuth."""
+
+    __tablename__: str = "bitbucket_connection"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace: Mapped[str] = mapped_column(String(100), nullable=False)
+    _token: Mapped[str] = mapped_column("token", String(512), nullable=False)
+    token_type: Mapped[str] = mapped_column(String(20), nullable=False, default="app")
+    created_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+    @property
+    def token(self) -> str:
+        fernet = get_fernet()
+        return fernet.decrypt(self._token.encode()).decode()
+
+    @token.setter
+    def token(self, value: str):
+        fernet = get_fernet()
+        self._token = fernet.encrypt(value.encode()).decode()

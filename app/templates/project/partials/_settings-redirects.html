@@ -14,6 +14,7 @@
             <th class="px-4 py-2 font-medium">{{ _("Target URL") }}</th>
             <th class="px-4 py-2 font-medium">{{ _("Status") }}</th>
             <th class="px-4 py-2 font-medium">{{ _("Enabled") }}</th>
+            <th class="px-4 py-2 font-medium w-10"></th>
           </tr>
         </thead>
         <tbody>
@@ -28,6 +29,22 @@
               {% else %}
                 <span class="text-muted-foreground text-xs">{{ _("Disabled") }}</span>
               {% endif %}
+            </td>
+            <td class="px-4 py-2">
+              <form
+                method="post"
+                action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='redirects') }}"
+                hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='redirects') }}"
+                hx-swap="outerHTML"
+                hx-confirm="{{ _('Delete this redirect rule?') }}"
+                class="inline"
+              >
+                <input type="hidden" name="action" value="delete_redirect" />
+                <input type="hidden" name="rule_id" value="{{ rule.id }}" />
+                <button type="submit" class="btn-icon-sm-ghost text-destructive hover:bg-destructive/10" aria-label="{{ _('Delete') }}">
+                  {% include "icons/trash-2.svg" %}
+                </button>
+              </form>
             </td>
           </tr>
           {% endfor %}

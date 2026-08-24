@@ -162,6 +162,15 @@ async def send_deployment_webhook(
             delivery_id=deployment.id,
         )
 
+        # Send to project-level webhooks
+        await send_project_webhooks(
+            db=db,
+            project_id=project.id,
+            event=event,
+            payload=payload,
+            delivery_id=deployment.id,
+        )
+
 
 async def send_team_webhooks(
     db: "AsyncSession",
@@ -204,6 +213,39 @@ async def send_team_webhooks(
             continue
 
         # Deliver the webhook
+        await _deliver_webhook(
+            url=webhook.url,
+            payload=payload,
+            event=event,
+            delivery_id=f"{delivery_id}-{webhook.id[:8]}",
+            secret=webhook.secret,
+        )
+
+
+async def send_project_webhooks(
+    db: "AsyncSession",
+    project_id: str,
+    event: str,
+    payload: dict,
+    delivery_id: str,
+) -> None:
+    """Send webhook notifications to all active project-level webhooks."""
+    from sqlalchemy import select
+    from models import ProjectWebhook
+
+    result = await db.execute(
+        select(ProjectWebhook).where(
+            ProjectWebhook.project_id == project_id,
+            ProjectWebhook.status == "active",
+        )
+    )
+    webhooks = result.scalars().all()
+
+    for webhook in webhooks:
+        webhook_events = webhook.events or WEBHOOK_EVENTS
+        if event not in webhook_events:
+            continue
+
         await _deliver_webhook(
             url=webhook.url,
             payload=payload,

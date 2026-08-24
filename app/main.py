@@ -18,7 +18,7 @@ from config import get_settings, Settings
 from db import get_db, AsyncSessionLocal
 from dependencies import get_current_user, TemplateResponse
 from models import User, Team, Deployment, Project
-from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api, ai_chat, cloudflare
+from routers import auth, project, github, gitea, google, oidc, team, user, event, admin, api, ai_chat, cloudflare, bitbucket
 from services.loki import LokiService
 from utils.urls import get_relative_url
 
@@ -95,18 +95,50 @@ async def refresh_auth_cookie(request: Request, call_next):
 @app.middleware("http")
 async def structured_error_logging(request: Request, call_next):
     """Log 5xx errors with request context for better debugging."""
+    import time
+    start = time.time()
     response = await call_next(request)
+    duration = time.time() - start
+
     if response.status_code >= 500:
         logger.error(
-            "Server error %s %s -> %s | path=%s | method=%s | client=%s",
+            "Server error %s %s -> %s | path=%s | method=%s | client=%s | duration=%.3fs",
             request.method,
             request.url.path,
             response.status_code,
             request.url.path,
             request.method,
             request.client.host if request.client else "unknown",
+            duration,
         )
+
+    # Record Prometheus metrics (skip /metrics itself to avoid recursion)
+    if not request.url.path.startswith("/metrics"):
+        try:
+            from utils.metrics import http_requests_total, http_request_duration_seconds
+            http_requests_total.labels(
+                method=request.method,
+                path=request.url.path,
+                status=str(response.status_code),
+            ).inc()
+            http_request_duration_seconds.labels(
+                method=request.method,
+                path=request.url.path,
+            ).observe(duration)
+        except Exception:
+            pass
+
     return response
+
+
+@app.get("/metrics")
+async def metrics():
+    """Prometheus metrics endpoint."""
+    from utils.metrics import get_metrics, metrics_content_type
+    return Response(
+        content=get_metrics(),
+        media_type=metrics_content_type(),
+    )
 
 
 @app.get("/health")
@@ -210,6 +242,7 @@ app.include_router(event.router)
 app.include_router(api.router)
 app.include_router(ai_chat.router)
 app.include_router(cloudflare.router)
+app.include_router(bitbucket.router)
 
 
 @app.exception_handler(404)

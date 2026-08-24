@@ -1,0 +1,115 @@
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Permissions") }}</h2>
+    <p>{{ _("Per-project permission overrides for team members. Grant or restrict access beyond the team-level role.") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if project_permissions %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b text-left text-muted-foreground">
+            <th class="px-4 py-2 font-medium">{{ _("User") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Role") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Deploy") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Logs") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Settings") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Env Vars") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Domains") }}</th>
+            <th class="px-4 py-2 font-medium">{{ _("Delete") }}</th>
+            <th class="px-4 py-2 font-medium w-10"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for perm in project_permissions %}
+          <tr class="border-b last:border-0">
+            <td class="px-4 py-2">{{ perm.user.email if perm.user else perm.user_id }}</td>
+            <td class="px-4 py-2"><span class="badge-secondary">{{ perm.role }}</span></td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_deploy else _("No") }}</td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_view_logs else _("No") }}</td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_manage_settings else _("No") }}</td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_manage_env_vars else _("No") }}</td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_manage_domains else _("No") }}</td>
+            <td class="px-4 py-2">{{ _("Yes") if perm.can_delete else _("No") }}</td>
+            <td class="px-4 py-2">
+              <form
+                method="post"
+                action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='permissions') }}"
+                hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='permissions') }}"
+                hx-swap="outerHTML"
+                hx-confirm="{{ _('Remove this permission override?') }}"
+                class="inline"
+              >
+                <input type="hidden" name="action" value="delete_permission" />
+                <input type="hidden" name="perm_id" value="{{ perm.id }}" />
+                <button type="submit" class="btn-icon-sm-ghost text-destructive hover:bg-destructive/10" aria-label="{{ _('Delete') }}">
+                  {% include "icons/trash-2.svg" %}
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-6">
+      {{ _("No per-project permission overrides. Team-level roles apply.") }}
+    </div>
+    {% endif %}
+
+    {% if get_access(role, "admin") %}
+    <form
+      method="post"
+      action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='permissions') }}"
+      hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='permissions') }}"
+      hx-swap="outerHTML"
+      class="space-y-3 border-t pt-4"
+    >
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Team member") }}</label>
+          <select name="user_id" class="input w-full" required>
+            <option value="">{{ _("Select member...") }}</option>
+            {% for member in team_members %}
+              <option value="{{ member.user_id }}">{{ member.user.email }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Role") }}</label>
+          <select name="perm_role" class="input w-full">
+            <option value="member">{{ _("Member") }}</option>
+            <option value="creator">{{ _("Creator") }}</option>
+            <option value="admin">{{ _("Admin") }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-2">
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_deploy" value="true" checked class="size-4" /> {{ _("Deploy") }}
+        </label>
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_view_logs" value="true" checked class="size-4" /> {{ _("View logs") }}
+        </label>
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_manage_settings" value="true" class="size-4" /> {{ _("Manage settings") }}
+        </label>
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_manage_env_vars" value="true" class="size-4" /> {{ _("Manage env vars") }}
+        </label>
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_manage_domains" value="true" class="size-4" /> {{ _("Manage domains") }}
+        </label>
+        <label class="flex items-center gap-x-2 text-sm">
+          <input type="checkbox" name="can_delete" value="true" class="size-4" /> {{ _("Delete project") }}
+        </label>
+      </div>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_permission">{{ _("Add permission") }}</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+</div>

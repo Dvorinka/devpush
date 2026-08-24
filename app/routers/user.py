@@ -23,7 +23,7 @@ from dependencies import (
     get_redis_client,
 )
 from db import get_db
-from models import User, UserIdentity, GiteaConnection, Team, TeamMember, TeamInvite, Notification, utc_now
+from models import User, UserIdentity, GiteaConnection, Team, TeamMember, TeamInvite, Notification, ApiKey, utc_now
 from forms.user import (
     UserDeleteForm,
     UserGeneralForm,
@@ -626,5 +626,95 @@ async def user_notifications(
             "invites": invites,
             "notifications": notifications,
             "accept_invite_form": accept_invite_form,
+        },
+    )
+
+
+@router.post("/notifications/mark-read", name="user_notifications_mark_read")
+async def user_notifications_mark_read(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark all unread notifications as read."""
+    from sqlalchemy import update as sa_update
+    await db.execute(
+        sa_update(Notification)
+        .where(Notification.user_id == current_user.id, Notification.read == False)
+        .values(read=True)
+    )
+    await db.commit()
+
+    if request.headers.get("HX-Request"):
+        return Response(status_code=200)
+    return RedirectResponse(
+        str(get_relative_url(request, "user_notifications")),
+        status_code=303,
+    )
+
+
+@router.api_route("/api-keys", methods=["GET", "POST"], name="user_api_keys")
+async def user_api_keys(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Manage API keys for REST API access."""
+    import secrets as secrets_mod
+
+    if request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "create":
+            name = form_data.get("name", "").strip()
+            if name:
+                raw_token = f"ak_{secrets_mod.token_hex(32)}"
+                key = ApiKey(
+                    user_id=current_user.id,
+                    name=name,
+                    _token=ApiKey.hash_token(raw_token),
+                )
+                db.add(key)
+                await db.commit()
+                flash(request, _("API key created. Save this token — it won't be shown again."), "success")
+                return TemplateResponse(
+                    request=request,
+                    name="user/pages/api-keys.html",
+                    context={
+                        "current_user": current_user,
+                        "api_keys": (await db.execute(
+                            select(ApiKey).where(
+                                ApiKey.user_id == current_user.id,
+                                ApiKey.status == "active",
+                            ).order_by(ApiKey.created_at.desc())
+                        )).scalars().all(),
+                        "new_token": raw_token,
+                    },
+                )
+        elif action == "revoke":
+            key_id = form_data.get("key_id")
+            if key_id:
+                key = await db.get(ApiKey, key_id)
+                if key and key.user_id == current_user.id:
+                    key.status = "revoked"
+                    await db.commit()
+                    flash(request, _("API key revoked."), "success")
+
+    result = await db.execute(
+        select(ApiKey).where(
+            ApiKey.user_id == current_user.id,
+            ApiKey.status == "active",
+        ).order_by(ApiKey.created_at.desc())
+    )
+    api_keys = result.scalars().all()
+
+    return TemplateResponse(
+        request=request,
+        name="user/pages/api-keys.html",
+        context={
+            "current_user": current_user,
+            "api_keys": api_keys,
+            "new_token": None,
         },
     )

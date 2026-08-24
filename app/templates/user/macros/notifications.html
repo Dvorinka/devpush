@@ -94,8 +94,18 @@
       {% if notifications %}
       {% if invites %}<hr role="separator" />{% endif %}
       <div role="group" aria-labelledby="notifications-heading">
-        <div role="heading" id="notifications-heading">
-          {{ _('Notifications') }}
+        <div role="heading" id="notifications-heading" class="flex items-center justify-between">
+          <span>{{ _('Notifications') }}</span>
+          <form
+            hx-post="{{ rel_url_for('user_notifications_mark_read') }}"
+            hx-swap="outerHTML"
+            hx-target="closest [hx-get]"
+            class="inline"
+          >
+            <button type="submit" class="text-xs text-muted-foreground hover:text-foreground">
+              {{ _('Mark all as read') }}
+            </button>
+          </form>
         </div>
         <hr role="separator" />
         {% for notif in notifications %}

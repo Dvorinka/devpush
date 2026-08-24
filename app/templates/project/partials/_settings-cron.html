@@ -1,0 +1,93 @@
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _("Cron Jobs") }}</h2>
+    <p>{{ _("Schedule recurring deployments. Supports simple interval syntax: 'every 30 minutes', 'every 2 hours', or a plain number (minutes).") }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if cron_jobs %}
+    <div class="space-y-2">
+      {% for job in cron_jobs %}
+      <div class="flex items-center justify-between border rounded-lg px-4 py-3">
+        <div class="flex items-center gap-x-3 min-w-0">
+          <span class="font-medium text-sm">{{ job.name }}</span>
+          <span class="font-mono text-xs text-muted-foreground">{{ job.schedule }}</span>
+          <span class="font-mono text-xs text-muted-foreground">→ {{ job.branch }}</span>
+          {% if job.enabled %}
+            <span class="text-green-600 text-xs">{{ _("Active") }}</span>
+          {% else %}
+            <span class="text-muted-foreground text-xs">{{ _("Paused") }}</span>
+          {% endif %}
+          {% if job.last_run_at %}
+            <span class="text-muted-foreground text-xs">{{ _("Last: ") }}{{ job.last_run_at | time_ago }}</span>
+          {% endif %}
+        </div>
+        <div class="flex items-center gap-x-2">
+          <form
+            method="post"
+            action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+            hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+            hx-swap="outerHTML"
+            class="inline"
+          >
+            <input type="hidden" name="action" value="toggle_cron" />
+            <input type="hidden" name="job_id" value="{{ job.id }}" />
+            <button type="submit" class="btn-icon-sm-ghost" aria-label="{{ _('Toggle') }}">
+              {% if job.enabled %}
+                {% include "icons/pause.svg" %}
+              {% else %}
+                {% include "icons/play.svg" %}
+              {% endif %}
+            </button>
+          </form>
+          <form
+            method="post"
+            action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+            hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+            hx-swap="outerHTML"
+            hx-confirm="{{ _('Delete this cron job?') }}"
+            class="inline"
+          >
+            <input type="hidden" name="action" value="delete_cron" />
+            <input type="hidden" name="job_id" value="{{ job.id }}" />
+            <button type="submit" class="btn-icon-sm-ghost text-destructive hover:bg-destructive/10" aria-label="{{ _('Delete') }}">
+              {% include "icons/trash-2.svg" %}
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-6">
+      {{ _("No cron jobs configured.") }}
+    </div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+      hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='cron') }}"
+      hx-swap="outerHTML"
+      class="space-y-3 border-t pt-4"
+    >
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Name") }}</label>
+          <input type="text" name="name" placeholder="Nightly deploy" class="input w-full" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Schedule") }}</label>
+          <input type="text" name="schedule" placeholder="every 60 minutes" class="input w-full font-mono text-[13px]" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Branch") }}</label>
+          <input type="text" name="branch" value="main" class="input w-full font-mono text-[13px]" />
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_cron">{{ _("Add cron job") }}</button>
+      </div>
+    </form>
+  </section>
+</div>

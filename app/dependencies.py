@@ -497,8 +497,26 @@ async def get_role(
     team_and_membership: tuple[Team, TeamMember] = Depends(get_team_by_slug),
     project: Project | None = Depends(get_optional_project_by_name),
 ) -> str:
-    """Get the role of the current user for the given team and project."""
+    """Get the role of the current user for the given team and project.
+
+    Checks project-level permission overrides first, then falls back to team role.
+    """
     team, membership = team_and_membership
+
+    # Check project-level permission override
+    if project:
+        from models import ProjectPermission
+        from sqlalchemy import select as sa_select
+        perm_result = await db.execute(
+            sa_select(ProjectPermission).where(
+                ProjectPermission.project_id == project.id,
+                ProjectPermission.user_id == current_user.id,
+            )
+        )
+        perm = perm_result.scalar_one_or_none()
+        if perm:
+            # Project permission role takes precedence
+            return perm.role
 
     if (
         membership.role == "member"

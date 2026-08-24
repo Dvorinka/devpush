@@ -579,6 +579,36 @@ async def github_webhook(
 
                 for project in projects:
                     try:
+                        # Check deployment rules
+                        rules = project.config.get("deployment_rules", {})
+                        if not rules.get("auto_deploy", True):
+                            logger.info(f"Auto-deploy disabled for project {project.name}, skipping.")
+                            continue
+
+                        # Check branch filter
+                        deploy_branches = rules.get("deploy_branches", "main,master")
+                        if deploy_branches.strip() != "*":
+                            allowed = [b.strip() for b in deploy_branches.split(",") if b.strip()]
+                            if branch not in allowed:
+                                logger.info(f"Branch {branch} not in deploy_branches for {project.name}, skipping.")
+                                continue
+
+                        # Check ignored authors
+                        ignored = rules.get("ignored_authors", "")
+                        if ignored:
+                            ignored_list = [a.strip() for a in ignored.split(",") if a.strip()]
+                            commit_author = commit_data.get("author", "")
+                            if commit_author in ignored_list:
+                                logger.info(f"Commit author {commit_author} is ignored for {project.name}, skipping.")
+                                continue
+
+                        # Check merge commits
+                        if rules.get("skip_merge_commits", False):
+                            commit_msg = commit_data.get("message", "")
+                            if commit_msg.startswith("Merge"):
+                                logger.info(f"Merge commit skipped for {project.name}.")
+                                continue
+
                         deployment = await deployment_service.create(
                             project=project,
                             branch=branch,

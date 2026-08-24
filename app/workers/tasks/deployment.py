@@ -800,6 +800,16 @@ async def finalize_deployment(ctx, deployment_id: str):
             except Exception as e:
                 logger.warning(f"{log_prefix} Failed to create notifications: {e}")
 
+            # Prometheus metrics
+            try:
+                from utils.metrics import deployments_total
+                deployments_total.labels(
+                    status="succeeded",
+                    project_id=deployment.project_id,
+                ).inc()
+            except Exception:
+                pass
+
         except Exception:
             logger.error(f"{log_prefix} Error finalizing deployment.", exc_info=True)
             if queue:
@@ -972,6 +982,16 @@ async def fail_deployment(
             await db.commit()
         except Exception as e:
             logger.warning(f"{log_prefix} Failed to create notifications: {e}")
+
+        # Prometheus metrics
+        try:
+            from utils.metrics import deployments_total
+            deployments_total.labels(
+                status="failed",
+                project_id=deployment.project_id,
+            ).inc()
+        except Exception:
+            pass
 
 
 async def delete_container(ctx, deployment_id: str):

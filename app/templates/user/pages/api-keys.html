@@ -1,0 +1,95 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}{{ _("API Keys") }}{% endblock %}
+
+{% block main %}
+<div class="max-w-2xl mx-auto space-y-6">
+  <header>
+    <h1>{{ _("API Keys") }}</h1>
+    <p class="text-muted-foreground">{{ _("Manage API keys for REST API access. Use these keys with the /api/v1/ endpoints.") }}</p>
+  </header>
+
+  {% if new_token %}
+  <div class="alert border-green-500 bg-green-500/10">
+    <div class="space-y-2">
+      <p class="font-medium text-green-700 dark:text-green-400">{{ _("API key created successfully!") }}</p>
+      <p class="text-sm">{{ _("Copy this token now. It will not be shown again.") }}</p>
+      <div class="flex items-center gap-x-2">
+        <code class="text-xs font-mono bg-muted px-3 py-2 rounded break-all flex-1">{{ new_token }}</code>
+        <button onclick="navigator.clipboard.writeText('{{ new_token }}')" class="btn-sm-ghost shrink-0">{{ _("Copy") }}</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <header class="border-b">
+      <h2>{{ _("Active API Keys") }}</h2>
+    </header>
+    <section class="space-y-3">
+      {% if api_keys %}
+      <div class="space-y-2">
+        {% for key in api_keys %}
+        <div class="flex items-center justify-between border rounded-lg px-4 py-3">
+          <div class="flex items-center gap-x-3 min-w-0">
+            <span class="font-medium text-sm">{{ key.name }}</span>
+            <span class="font-mono text-xs text-muted-foreground">ak_{{ key.id[:12] }}...</span>
+            {% if key.last_used_at %}
+              <span class="text-muted-foreground text-xs">{{ _("Last used:") }} {{ key.last_used_at | time_ago }}</span>
+            {% else %}
+              <span class="text-muted-foreground text-xs">{{ _("Never used") }}</span>
+            {% endif %}
+          </div>
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="revoke" />
+            <input type="hidden" name="key_id" value="{{ key.id }}" />
+            <button type="submit" class="btn-sm-ghost text-destructive hover:bg-destructive/10" hx-confirm="{{ _('Revoke this API key?') }}">{{ _("Revoke") }}</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center text-muted-foreground py-6">
+        {{ _("No active API keys.") }}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="card">
+    <header class="border-b">
+      <h2>{{ _("Create New API Key") }}</h2>
+    </header>
+    <section>
+      <form method="post" class="space-y-4">
+        <div class="space-y-1">
+          <label class="label">{{ _("Name") }}</label>
+          <input type="text" name="name" placeholder="My CLI key" class="input w-full" required />
+          <p class="text-muted-foreground text-xs">{{ _("A descriptive name to identify this key.") }}</p>
+        </div>
+        <input type="hidden" name="action" value="create" />
+        <button type="submit" class="btn-sm">{{ _("Create API key") }}</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="card">
+    <header class="border-b">
+      <h2>{{ _("API Usage") }}</h2>
+    </header>
+    <section class="space-y-3">
+      <p class="text-sm text-muted-foreground">{{ _("Use the API key as a Bearer token:") }}</p>
+      <pre class="bg-muted rounded-lg p-3 text-xs overflow-x-auto"><code>curl -H "Authorization: Bearer ak_xxxxx" \
+  http://localhost/api/v1/projects</code></pre>
+      <p class="text-sm text-muted-foreground">{{ _("Available endpoints:") }}</p>
+      <ul class="text-sm space-y-1 font-mono text-muted-foreground">
+        <li>GET /api/v1/projects</li>
+        <li>GET /api/v1/projects/&#123;project_id&#125;/deployments</li>
+        <li>GET /api/v1/deployments/&#123;deployment_id&#125;</li>
+        <li>POST /api/deploy (deploy token)</li>
+        <li>GET /api/deployments/&#123;deployment_id&#125;/status (deploy token)</li>
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

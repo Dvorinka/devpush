@@ -20,8 +20,13 @@
       <a href="#environment-variables" class="btn-sm-ghost justify-start">{{ _('Environment variables') }}</a>
       <a href="#domains" class="btn-sm-ghost justify-start">{{ _('Domains') }}</a>
       <a href="#webhooks" class="btn-sm-ghost justify-start">{{ _('Webhooks') }}</a>
+      <a href="#project-webhooks" class="btn-sm-ghost justify-start">{{ _('Project Webhooks') }}</a>
       <a href="#deploy-tokens" class="btn-sm-ghost justify-start">{{ _('Deploy Tokens') }}</a>
       <a href="#build-and-deploy" class="btn-sm-ghost justify-start">{{ _('Build & Deploy') }}</a>
+      <a href="#deployment-rules" class="btn-sm-ghost justify-start">{{ _('Deployment Rules') }}</a>
+      <a href="#cron" class="btn-sm-ghost justify-start">{{ _('Cron Jobs') }}</a>
+      <a href="#permissions" class="btn-sm-ghost justify-start">{{ _('Permissions') }}</a>
+      <a href="#queue-workers" class="btn-sm-ghost justify-start">{{ _('Queue & Worker') }}</a>
       <a href="#deploy-button" class="btn-sm-ghost justify-start">{{ _('Deploy on /dev/push') }}</a>
       <a href="#redirects" class="btn-sm-ghost justify-start">{{ _('Redirects') }}</a>
       {% if allow_custom_resources %}
@@ -58,6 +63,11 @@
         {% include "project/partials/_settings-webhooks.html" %}
       </section>
 
+      {# PROJECT WEBHOOKS #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="project-webhooks">
+        {% include "project/partials/_settings-project-webhooks.html" %}
+      </section>
+
       {# DEPLOY TOKENS #}
       <section class="relative rounded-xl scroll-mt-[101px]" id="deploy-tokens">
         {% include "project/partials/_settings-deploy-tokens.html" %}
@@ -66,6 +76,26 @@
       {# BUILD & DEPLOY #}
       <section class="relative rounded-xl scroll-mt-[101px]" id="build-and-deploy">
         {% include "project/partials/_settings-build-and-deploy.html" %}
+      </section>
+
+      {# DEPLOYMENT RULES #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="deployment-rules">
+        {% include "project/partials/_settings-deployment-rules.html" %}
+      </section>
+
+      {# CRON JOBS #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="cron">
+        {% include "project/partials/_settings-cron.html" %}
+      </section>
+
+      {# PERMISSIONS #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="permissions">
+        {% include "project/partials/_settings-permissions.html" %}
+      </section>
+
+      {# QUEUE & WORKER #}
+      <section class="relative rounded-xl scroll-mt-[101px]" id="queue-workers">
+        {% include "project/partials/_settings-queue-workers.html" %}
       </section>
 
       {# DEPLOY ON /DEV/PUSH #}

@@ -200,10 +200,24 @@ services:
       - ${APP_DIR:-..}/docker/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - alloy-data:/var/lib/alloy
 
+  prometheus:
+    image: prom/prometheus:v3.3.0
+    restart: unless-stopped
+    networks:
+      - default
+      - internal
+    volumes:
+      - ${APP_DIR:-..}/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=30d"
+
 volumes:
   devpush-db:
   loki-data:
   alloy-data:
+  prometheus-data:
 
 networks:
   default:

@@ -44,6 +44,10 @@ from models import (
     StorageProject,
     AuditLog,
     RedirectRule,
+    ProjectWebhook,
+    CronJob,
+    ProjectPermission,
+    QueueWorker,
     utc_now,
 )
 from forms.project import (
@@ -2557,6 +2561,270 @@ async def project_settings(
                 },
             )
 
+    # Project webhooks
+    if fragment == "project_webhooks" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_project_webhook":
+            name = form_data.get("name", "").strip()
+            url = form_data.get("url", "").strip()
+            secret = form_data.get("secret", "").strip() or None
+            events = form_data.getlist("events")
+            if name and url:
+                wh = ProjectWebhook(
+                    project_id=project.id,
+                    name=name,
+                    url=url,
+                    events=events or ["started", "succeeded", "failed", "canceled"],
+                )
+                if secret:
+                    wh.secret = secret
+                db.add(wh)
+                await db.commit()
+                flash(request, _("Project webhook added."), "success")
+            else:
+                flash(request, _("Name and URL are required."), "error")
+        elif action == "delete_project_webhook":
+            wh_id = form_data.get("webhook_id")
+            if wh_id:
+                wh = await db.get(ProjectWebhook, wh_id)
+                if wh and wh.project_id == project.id:
+                    await db.delete(wh)
+                    await db.commit()
+                    flash(request, _("Project webhook deleted."), "success")
+
+        if request.headers.get("HX-Request"):
+            project_webhooks_result = await db.execute(
+                select(ProjectWebhook).where(
+                    ProjectWebhook.project_id == project.id,
+                ).order_by(ProjectWebhook.created_at.desc())
+            )
+            project_webhooks = project_webhooks_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-project-webhooks.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "project_webhooks": project_webhooks,
+                },
+            )
+
+    # Deployment rules
+    if fragment == "deployment_rules" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "save_deployment_rules":
+            rules = {
+                "auto_deploy": form_data.get("auto_deploy") == "on",
+                "deploy_branches": form_data.get("deploy_branches", "main,master"),
+                "ignored_authors": form_data.get("ignored_authors", ""),
+                "max_concurrent": int(form_data.get("max_concurrent", "3")),
+                "skip_merge_commits": form_data.get("skip_merge_commits") == "on",
+            }
+            project.config["deployment_rules"] = rules
+            await db.commit()
+            flash(request, _("Deployment rules saved."), "success")
+
+        if request.headers.get("HX-Request"):
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-deployment-rules.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "deployment_rules": project.config.get("deployment_rules", {}),
+                },
+            )
+
+    # Cron jobs
+    if fragment == "cron" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_cron":
+            name = form_data.get("name", "").strip()
+            schedule = form_data.get("schedule", "").strip()
+            branch = form_data.get("branch", "main").strip()
+            if name and schedule:
+                from datetime import datetime, timezone, timedelta
+                from workers.tasks.cron import _parse_schedule
+                interval = _parse_schedule(schedule)
+                next_run = datetime.now(timezone.utc) + timedelta(minutes=interval) if interval > 0 else None
+                job = CronJob(
+                    project_id=project.id,
+                    name=name,
+                    schedule=schedule,
+                    branch=branch,
+                    next_run_at=next_run,
+                )
+                db.add(job)
+                await db.commit()
+                flash(request, _("Cron job added."), "success")
+            else:
+                flash(request, _("Name and schedule are required."), "error")
+        elif action == "delete_cron":
+            job_id = form_data.get("job_id")
+            if job_id:
+                job = await db.get(CronJob, job_id)
+                if job and job.project_id == project.id:
+                    await db.delete(job)
+                    await db.commit()
+                    flash(request, _("Cron job deleted."), "success")
+        elif action == "toggle_cron":
+            job_id = form_data.get("job_id")
+            if job_id:
+                job = await db.get(CronJob, job_id)
+                if job and job.project_id == project.id:
+                    job.enabled = not job.enabled
+                    await db.commit()
+
+        if request.headers.get("HX-Request"):
+            cron_jobs_result = await db.execute(
+                select(CronJob).where(
+                    CronJob.project_id == project.id,
+                ).order_by(CronJob.created_at.desc())
+            )
+            cron_jobs = cron_jobs_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-cron.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "cron_jobs": cron_jobs,
+                },
+            )
+
+    # Permissions
+    if fragment == "permissions" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_permission":
+            user_id = form_data.get("user_id", "").strip()
+            perm_role = form_data.get("perm_role", "member")
+            if user_id:
+                existing = await db.execute(
+                    select(ProjectPermission).where(
+                        ProjectPermission.project_id == project.id,
+                        ProjectPermission.user_id == int(user_id),
+                    )
+                )
+                existing_perm = existing.scalar_one_or_none()
+                if existing_perm:
+                    existing_perm.role = perm_role
+                    existing_perm.can_deploy = form_data.get("can_deploy") == "true"
+                    existing_perm.can_view_logs = form_data.get("can_view_logs") == "true"
+                    existing_perm.can_manage_settings = form_data.get("can_manage_settings") == "true"
+                    existing_perm.can_manage_env_vars = form_data.get("can_manage_env_vars") == "true"
+                    existing_perm.can_manage_domains = form_data.get("can_manage_domains") == "true"
+                    existing_perm.can_delete = form_data.get("can_delete") == "true"
+                else:
+                    perm = ProjectPermission(
+                        project_id=project.id,
+                        user_id=int(user_id),
+                        role=perm_role,
+                        can_deploy=form_data.get("can_deploy") == "true",
+                        can_view_logs=form_data.get("can_view_logs") == "true",
+                        can_manage_settings=form_data.get("can_manage_settings") == "true",
+                        can_manage_env_vars=form_data.get("can_manage_env_vars") == "true",
+                        can_manage_domains=form_data.get("can_manage_domains") == "true",
+                        can_delete=form_data.get("can_delete") == "true",
+                    )
+                    db.add(perm)
+                await db.commit()
+                flash(request, _("Permission saved."), "success")
+            else:
+                flash(request, _("User is required."), "error")
+        elif action == "delete_permission":
+            perm_id = form_data.get("perm_id")
+            if perm_id:
+                perm = await db.get(ProjectPermission, int(perm_id))
+                if perm and perm.project_id == project.id:
+                    await db.delete(perm)
+                    await db.commit()
+                    flash(request, _("Permission override removed."), "success")
+
+        if request.headers.get("HX-Request"):
+            perm_result = await db.execute(
+                select(ProjectPermission)
+                .where(ProjectPermission.project_id == project.id)
+                .options(selectinload(ProjectPermission.user))
+            )
+            project_permissions = perm_result.scalars().all()
+            members_result = await db.execute(
+                select(TeamMember).where(TeamMember.team_id == team.id)
+            )
+            team_members = members_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-permissions.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "role": role,
+                    "project_permissions": project_permissions,
+                    "team_members": team_members,
+                },
+            )
+
+    # Queue workers
+    if fragment == "queue_workers" and request.method == "POST":
+        form_data = await request.form()
+        action = form_data.get("action")
+        if action == "add_queue_worker":
+            name = form_data.get("name", "").strip()
+            worker_command = form_data.get("worker_command", "").strip()
+            if name:
+                # Assign a redis db number (simple incrementing)
+                existing_count = await db.execute(
+                    select(QueueWorker).where(
+                        QueueWorker.project_id == project.id,
+                    )
+                )
+                redis_db = len(existing_count.scalars().all())
+                qw = QueueWorker(
+                    project_id=project.id,
+                    name=name,
+                    redis_db=redis_db,
+                    worker_command=worker_command,
+                    status="active",
+                )
+                db.add(qw)
+                await db.commit()
+                flash(request, _("Queue worker created. REDIS_URL will be injected as env var."), "success")
+            else:
+                flash(request, _("Name is required."), "error")
+        elif action == "delete_queue_worker":
+            qw_id = form_data.get("qw_id")
+            if qw_id:
+                qw = await db.get(QueueWorker, qw_id)
+                if qw and qw.project_id == project.id:
+                    await db.delete(qw)
+                    await db.commit()
+                    flash(request, _("Queue worker deleted."), "success")
+
+        if request.headers.get("HX-Request"):
+            qw_result = await db.execute(
+                select(QueueWorker).where(
+                    QueueWorker.project_id == project.id,
+                ).order_by(QueueWorker.created_at.desc())
+            )
+            queue_workers = qw_result.scalars().all()
+            return TemplateResponse(
+                request=request,
+                name="project/partials/_settings-queue-workers.html",
+                context={
+                    "current_user": current_user,
+                    "team": team,
+                    "project": project,
+                    "queue_workers": queue_workers,
+                },
+            )
+
     latest_teams = await get_latest_teams(
         db=db, current_user=current_user, current_team=team
     )
@@ -2579,6 +2847,47 @@ async def project_settings(
         ).order_by(RedirectRule.created_at.desc())
     )
     redirect_rules = redirects_result.scalars().all()
+
+    # Project webhooks
+    project_webhooks_result = await db.execute(
+        select(ProjectWebhook).where(
+            ProjectWebhook.project_id == project.id,
+        ).order_by(ProjectWebhook.created_at.desc())
+    )
+    project_webhooks = project_webhooks_result.scalars().all()
+
+    # Deployment rules (stored in project config)
+    deployment_rules = project.config.get("deployment_rules", {})
+
+    # Cron jobs
+    cron_jobs_result = await db.execute(
+        select(CronJob).where(
+            CronJob.project_id == project.id,
+        ).order_by(CronJob.created_at.desc())
+    )
+    cron_jobs = cron_jobs_result.scalars().all()
+
+    # Project permissions
+    perm_result = await db.execute(
+        select(ProjectPermission)
+        .where(ProjectPermission.project_id == project.id)
+        .options(selectinload(ProjectPermission.user))
+    )
+    project_permissions = perm_result.scalars().all()
+
+    # Team members for permission dropdown
+    members_result = await db.execute(
+        select(TeamMember).where(TeamMember.team_id == team.id)
+    )
+    team_members = members_result.scalars().all()
+
+    # Queue workers
+    qw_result = await db.execute(
+        select(QueueWorker).where(
+            QueueWorker.project_id == project.id,
+        ).order_by(QueueWorker.created_at.desc())
+    )
+    queue_workers = qw_result.scalars().all()
 
     # Load Cloudflare connection for the team
     cf_result = await db.execute(
@@ -2630,6 +2939,12 @@ async def project_settings(
             "deploy_url": deploy_url,
             "deploy_markdown": deploy_markdown,
             "redirect_rules": redirect_rules,
+            "project_webhooks": project_webhooks,
+            "deployment_rules": deployment_rules,
+            "cron_jobs": cron_jobs,
+            "project_permissions": project_permissions,
+            "team_members": team_members,
+            "queue_workers": queue_workers,
         },
     )
 

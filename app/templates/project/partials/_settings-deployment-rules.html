@@ -1,0 +1,92 @@
+<form
+  method="post"
+  action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='deployment_rules') }}"
+  hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='deployment_rules') }}"
+  hx-swap="outerHTML"
+  x-data="{ changed: false }"
+  @input="changed = true"
+  @change="changed = true"
+  class="card"
+>
+  <header class="border-b">
+    <h2>{{ _("Deployment Rules") }}</h2>
+    <p>{{ _("Granular control over when and how deployments are triggered.") }}</p>
+  </header>
+
+  <section class="space-y-6">
+    <div class="space-y-2">
+      <label class="flex items-center gap-x-3">
+        <input
+          type="checkbox"
+          name="auto_deploy"
+          {{ 'checked' if deployment_rules.get('auto_deploy', True) else '' }}
+          class="size-4"
+        />
+        <span class="text-sm">{{ _("Auto-deploy on push") }}</span>
+      </label>
+      <p class="text-muted-foreground text-xs">{{ _("Automatically trigger a deployment when a commit is pushed.") }}</p>
+    </div>
+
+    <div class="space-y-2">
+      <label class="label">{{ _("Deploy branches") }}</label>
+      <input
+        type="text"
+        name="deploy_branches"
+        value="{{ deployment_rules.get('deploy_branches', 'main,master') }}"
+        placeholder="main,master,develop"
+        class="input w-full font-mono text-[13px]"
+      />
+      <p class="text-muted-foreground text-xs">{{ _("Comma-separated list of branches to auto-deploy. Use * for all branches.") }}</p>
+    </div>
+
+    <div class="space-y-2">
+      <label class="label">{{ _("Ignored commit authors") }}</label>
+      <input
+        type="text"
+        name="ignored_authors"
+        value="{{ deployment_rules.get('ignored_authors', '') }}"
+        placeholder="dependabot,bot-user"
+        class="input w-full font-mono text-[13px]"
+      />
+      <p class="text-muted-foreground text-xs">{{ _("Comma-separated GitHub usernames. Commits from these authors will not trigger deployments.") }}</p>
+    </div>
+
+    <div class="space-y-2">
+      <label class="label">{{ _("Max concurrent deployments") }}</label>
+      <input
+        type="number"
+        name="max_concurrent"
+        value="{{ deployment_rules.get('max_concurrent', 3) }}"
+        min="1"
+        max="10"
+        class="input w-full"
+      />
+      <p class="text-muted-foreground text-xs">{{ _("Maximum number of concurrent deployments. New deployments beyond this limit will be queued.") }}</p>
+    </div>
+
+    <div class="space-y-2">
+      <label class="flex items-center gap-x-3">
+        <input
+          type="checkbox"
+          name="skip_merge_commits"
+          {{ 'checked' if deployment_rules.get('skip_merge_commits', False) else '' }}
+          class="size-4"
+        />
+        <span class="text-sm">{{ _("Skip merge commits") }}</span>
+      </label>
+      <p class="text-muted-foreground text-xs">{{ _("Do not trigger deployments for merge commits.") }}</p>
+    </div>
+  </section>
+
+  <footer class="flex justify-end gap-x-2">
+    <button
+      type="button"
+      class="btn-sm-ghost"
+      hx-get="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='deployment_rules') }}"
+      hx-target="closest form"
+      hx-swap="outerHTML"
+      :disabled="!changed"
+    >{{ _("Cancel") }}</button>
+    <button type="submit" class="btn-sm" name="action" value="save_deployment_rules" :disabled="!changed">{{ _("Save") }}</button>
+  </footer>
+</form>

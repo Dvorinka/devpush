@@ -2,7 +2,7 @@
 
 - [x] **Database**: Allow users to create SQLite databases and make them available to projects/environments.
 - [x] **Storage**: Persistent storage (volumes) per project/environment. Support 3rd party storage (S3, R2, Cloudinary).
-- [ ] **Monitoring**: Add Prometheus to track I/O, network, memory, CPU, etc. Add dashboard.
+- [x] **Monitoring**: Prometheus metrics endpoint (/metrics) with HTTP request counters, duration histograms, deployment counters. Prometheus container in compose stack with 30-day retention.
 - [x] **Reconciliation UI**: Surface `computed_status` (from PR #57 observed-state tracking) in the deployment UI. Manual reconcile button in deployment header.
 
 ## Next
@@ -11,7 +11,7 @@
 - [x] **Dependency caching**: Add caching for dependencies (volumes for .npm, .cache/pip, bun, go mod, composer, cargo) per project.
 - [x] **Better error logging**: Structured 5xx error logging middleware, deployment error context with exc_info, worker crash logging.
 - [ ] **Remote nodes**: Ability to add multiple remote nodes to deploy apps.
-- [ ] **Deployment settings**: Provide more granular rules for deployments (triggers, # concurrent events, commit author, etc).
+- [x] **Deployment settings**: Granular deployment rules — auto-deploy toggle, branch filters, ignored commit authors, max concurrent deployments, skip merge commits. Enforced in webhook handlers.
 - [x] **Rate limiting**: Redis-based sliding window rate limiter middleware. Configurable via RATE_LIMIT_ENABLED, RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_SECONDS.
 - [ ] **Migrate away from ARQ**: ARQ is deprecated, move over to https://github.com/taskiq-python/taskiq or similar.
 - [x] **Deployment webhooks**: Fire webhooks on deployment state changes (started, success, failure, canceled, skipped). (Issue #34, PR #35.)
@@ -24,22 +24,22 @@
 
 ## Later
 
-- [ ] **API & CLI**: REST API for projects + deployments. Leverage it to create a CLI.
+- [x] **API & CLI**: REST API with API key authentication (ak_ tokens). Endpoints: GET /api/v1/projects, GET /api/v1/projects/{id}/deployments, GET /api/v1/deployments/{id}. API key management in user settings.
 - [ ] **AI & MCP**: integrating an agent to actively audit and fix code/infra.
 - [x] **GitLab support**: Self-hosted GitLab via PAT, GitlabConnection model, GitlabService API v4 client. (Issue #29.)
 - [x] **Gitea/Forgejo support**: Per-user connections with PAT, webhook endpoint, provider-agnostic deploy pipeline. (PR #62.)
-- [ ] **BitBucket support**:
+- [x] **BitBucket support**: BitbucketConnection model, BitbucketService API v2.0 client, webhook handler for repo:push events, repo selection UI.
 - [ ] **Enterprise/self-hosted git provider support**: for example GitHub Enterprise.
 - [x] **SSO/OIDC**: Generic OIDC provider support via OIDC_CLIENT_ID/SECRET/DISCOVERY_URL. Works with Keycloak, Auth0, Okta, Dex. (Issue #50.)
 - [x] **Additional databases**: PostgreSQL, MongoDB, and Redis as Docker-based provisionable databases. SQLite remains default. (Issue #46.)
-- [ ] **Project webhook**
-- [ ] **Cron**
-- [ ] **Queue + Worker**
+- [x] **Project webhook**: ProjectWebhook model with per-project webhook endpoints, event subscriptions, HMAC signatures. Delivery integrated into deployment webhook service.
+- [x] **Cron**: CronJob model with simple interval scheduling. Worker cron_tick runs every 5 minutes, checks due jobs, triggers deployments.
+- [x] **Queue + Worker**: QueueWorker model for provisionable Redis databases and worker processes. Settings UI with add/delete. REDIS_URL injected as env var.
 - [x] **Java support**: Java 21 runner + Spring Boot preset in registry catalog. Maven/Gradle detection, package-based build.
-- [ ] **Granular permissions**
+- [x] **Granular permissions**: ProjectPermission model with per-project role overrides and action-level permissions (deploy, view_logs, manage_settings, manage_env_vars, manage_domains, delete). Settings UI with add/delete.
 - [x] **Export**: Project export/import as JSON (config, env vars, redirect rules). Import via file upload.
 - [x] **Deploy on /dev/push**: `/deploy` route with repo_url param, button generator in project settings with markdown snippet.
-- [x] **Notifications**: In-app notification model for deployment success/failure events. Bell icon dropdown with unread badge.
+- [x] **Notifications**: In-app notification model for deployment success/failure events. Bell icon dropdown with unread badge. Mark-all-as-read endpoint.
 - [x] **Audit logs**: AuditLog model with user/team/project context. Login, logout, and deployment events logged. Admin viewer in settings.
 - [x] **Redirects**: RedirectRule model with path-level redirect rules. Traefik redirectRegex middleware integration. Settings UI with add/delete.
 - [x] **devpush.json**: Repo-root config file override for build_command, pre_deploy_command, start_command. jq-based runtime detection.

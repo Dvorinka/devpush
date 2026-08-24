@@ -14,6 +14,7 @@ from workers.tasks.reconcile import reconcile_deployments_tick
 from workers.tasks.storage import provision_storage, deprovision_storage, reset_storage
 from workers.tasks.team import delete_team
 from workers.tasks.user import delete_user
+from workers.tasks.cron import cron_tick
 from workers.tasks.registry import (
     pull_runner_image,
     pull_all_runner_images,
@@ -67,8 +68,9 @@ class WorkerSettings:
         clear_runner_image,
         clear_all_runner_images,
         reconcile_deployments_tick,
+        cron_tick,
     ]
-    cron_jobs = _build_reconcile_cron()
+    cron_jobs = _build_reconcile_cron() + [cron(cron_tick, minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}, second=0)]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     max_jobs = 8
     job_timeout_seconds = settings.job_timeout_seconds

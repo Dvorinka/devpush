@@ -1,0 +1,88 @@
+{% set webhook_event_labels = {
+  "started": _("Deployment started"),
+  "succeeded": _("Deployment succeeded"),
+  "failed": _("Deployment failed"),
+  "canceled": _("Deployment canceled"),
+} %}
+
+<div class="card">
+  <header class="border-b">
+    <h2>{{ _('Project Webhooks') }}</h2>
+    <p>{{ _('Multiple webhook endpoints for this project. Each can subscribe to specific events.') }}</p>
+  </header>
+
+  <section class="space-y-4">
+    {% if project_webhooks %}
+    <div class="space-y-2">
+      {% for wh in project_webhooks %}
+      <div class="flex items-center justify-between border rounded-lg px-4 py-3">
+        <div class="flex items-center gap-x-3 min-w-0">
+          <span class="font-mono text-sm truncate">{{ wh.name }}</span>
+          <span class="text-muted-foreground text-xs truncate font-mono">{{ wh.url }}</span>
+          {% if wh.status == 'active' %}
+            <span class="text-green-600 text-xs">{{ _("Active") }}</span>
+          {% else %}
+            <span class="text-muted-foreground text-xs">{{ _("Disabled") }}</span>
+          {% endif %}
+        </div>
+        <form
+          method="post"
+          action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='project_webhooks') }}"
+          hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='project_webhooks') }}"
+          hx-swap="outerHTML"
+          hx-confirm="{{ _('Delete this webhook?') }}"
+          class="inline"
+        >
+          <input type="hidden" name="action" value="delete_project_webhook" />
+          <input type="hidden" name="webhook_id" value="{{ wh.id }}" />
+          <button type="submit" class="btn-icon-sm-ghost text-destructive hover:bg-destructive/10" aria-label="{{ _('Delete') }}">
+            {% include "icons/trash-2.svg" %}
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center text-muted-foreground py-6">
+      {{ _("No project webhooks configured.") }}
+    </div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='project_webhooks') }}"
+      hx-post="{{ rel_url_for('project_settings', team_slug=team.slug, project_name=project.name).include_query_params(fragment='project_webhooks') }}"
+      hx-swap="outerHTML"
+      class="space-y-3 border-t pt-4"
+    >
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("Name") }}</label>
+          <input type="text" name="name" placeholder="My webhook" class="input w-full" required />
+        </div>
+        <div class="space-y-1">
+          <label class="text-sm text-muted-foreground">{{ _("URL") }}</label>
+          <input type="url" name="url" placeholder="https://example.com/webhook" class="input w-full font-mono text-[13px]" required />
+        </div>
+      </div>
+      <div class="space-y-1">
+        <label class="text-sm text-muted-foreground">{{ _("Secret (optional)") }}</label>
+        <input type="text" name="secret" placeholder="whsec_..." class="input w-full font-mono text-[13px]" />
+      </div>
+      <div class="space-y-1">
+        <label class="text-sm text-muted-foreground">{{ _("Events") }}</label>
+        <div class="flex flex-wrap gap-x-4 gap-y-2">
+          {% for event_key, event_label in webhook_event_labels.items() %}
+          <label class="flex items-center gap-x-2 text-sm">
+            <input type="checkbox" name="events" value="{{ event_key }}" checked class="size-4" />
+            {{ event_label }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button type="submit" class="btn-sm" name="action" value="add_project_webhook">{{ _("Add webhook") }}</button>
+      </div>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,36 @@
+<div class="space-y-4">
+  {% if connections %}
+  <div class="space-y-1">
+    <label class="label">{{ _("Bitbucket workspace") }}</label>
+    <select name="connection_id" class="input" onchange="this.form.submit()">
+      {% for c in connections %}
+        <option value="{{ c.id }}" {{ 'selected' if selected_connection and c.id == selected_connection.id else '' }}>
+          {{ c.workspace }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+
+  {% if repos %}
+  <div class="space-y-2">
+    {% for repo in repos %}
+    <label class="flex items-center gap-x-3 border rounded-lg px-4 py-3 cursor-pointer hover:bg-muted/50">
+      <input type="radio" name="repo_full_name" value="{{ repo.full_name }}" class="size-4" />
+      <div class="min-w-0">
+        <div class="font-medium text-sm">{{ repo.name }}</div>
+        <div class="text-muted-foreground text-xs font-mono truncate">{{ repo.full_name }}</div>
+      </div>
+    </label>
+    {% endfor %}
+  </div>
+  {% elif selected_connection %}
+  <div class="text-center text-muted-foreground py-6">
+    {{ _("No repositories found in this workspace.") }}
+  </div>
+  {% else %}
+  <div class="text-center text-muted-foreground py-6">
+    {{ _("Connect your Bitbucket account in settings to select repositories.") }}
+  </div>
+  {% endif %}
+</div>

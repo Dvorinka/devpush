@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "devpush-app"
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: "app"
+
+  - job_name: "devpush-worker"
+    static_configs:
+      - targets: ["worker-jobs:8000"]
+        labels:
+          service: "worker-jobs"
+
+  - job_name: "devpush-traefik"
+    static_configs:
+      - targets: ["traefik:8080"]
+        labels:
+          service: "traefik"

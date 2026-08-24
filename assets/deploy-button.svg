@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="44" viewBox="0 0 180 44" fill="none">
+  <rect width="180" height="44" rx="8" fill="#0F172A"/>
+  <path d="M19.5 14L14.5 22L19.5 30" stroke="#6DB33F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28.5 14L33.5 22L28.5 30" stroke="#6DB33F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24.5 12L21.5 32" stroke="#6DB33F" stroke-width="2" stroke-linecap="round"/>
+  <text x="46" y="28" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC">Deploy on /dev/push</text>
+</svg>
