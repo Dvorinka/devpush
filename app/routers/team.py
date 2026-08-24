@@ -1349,6 +1349,7 @@ async def team_settings(
             "projects": projects,
             "webhook_form": webhook_form,
             "delete_webhook_form": delete_webhook_form,
+            "cloudflare_oauth_enabled": bool(settings.cloudflare_oauth_client_id),
         },
     )
 

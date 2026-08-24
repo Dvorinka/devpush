@@ -20,7 +20,7 @@
 - [x] **Disable TLS option**: DISABLE_TLS setting for running behind TLS-terminating proxies. (Issue #55.)
 - [x] **IaC-friendly env vars**: --merge-env flag for install.sh that merges missing secrets into existing .env. (Issue #56.)
 - [x] **AI chat help widget**: Configurable AI chat widget for in-app documentation assistance. (Issue #68.)
-- [x] **Cloudflare DNS integration**: Team-level Cloudflare API connection for automated DNS record management. Custom domains get CNAME/A records created automatically — no manual DNS configuration or dedicated IP needed. Cloudflare proxy (orange cloud) routes traffic through Cloudflare to the server.
+- [x] **Cloudflare DNS + Tunnel integration**: Team-level Cloudflare connection via OAuth (click button) or API token (fallback). Cloudflare Tunnel (cloudflared) routes traffic to the server via outbound connections — no public IP or port-forwarding needed. Custom domains get CNAME records pointing to the tunnel endpoint. Multiple domains and subdomains supported. Works with or without a dedicated IP.
 
 ## Later
 

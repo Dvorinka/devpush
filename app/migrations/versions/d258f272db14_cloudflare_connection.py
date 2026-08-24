@@ -1,4 +1,4 @@
-"""Add Cloudflare connection for automated DNS management
+"""Add Cloudflare connection with OAuth and tunnel support
 
 Revision ID: d258f272db14
 Revises: 567625313573
@@ -24,7 +24,19 @@ def upgrade() -> None:
         sa.Column("team_id", sa.String(32), sa.ForeignKey("team.id"), nullable=False, index=True),
         sa.Column("account_id", sa.String(64), nullable=False),
         sa.Column("account_name", sa.String(255), nullable=False, server_default=""),
+        sa.Column(
+            "auth_method",
+            sa.Enum("oauth", "api_token", name="cloudflare_auth_method"),
+            nullable=False,
+            server_default="api_token",
+        ),
         sa.Column("api_token", sa.String(2048), nullable=False),
+        sa.Column("oauth_refresh_token", sa.String(2048), nullable=True),
+        sa.Column("oauth_expires_at", sa.DateTime(), nullable=True),
+        sa.Column("tunnel_id", sa.String(64), nullable=True),
+        sa.Column("tunnel_name", sa.String(255), nullable=True),
+        sa.Column("tunnel_token", sa.String(4096), nullable=True),
+        sa.Column("tunnel_container_id", sa.String(64), nullable=True),
         sa.Column(
             "created_by_user_id",
             sa.Integer(),
@@ -50,3 +62,4 @@ def downgrade() -> None:
     op.drop_column("domain", "cloudflare_record_id")
     op.drop_column("domain", "cloudflare_zone_id")
     op.drop_table("cloudflare_connection")
+    op.execute("DROP TYPE IF EXISTS cloudflare_auth_method")

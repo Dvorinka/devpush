@@ -247,7 +247,11 @@
                         {% include "icons/cloud.svg" %}
                         <div class="flex-1">
                           <p class="font-medium text-sm">{{ _("Auto-configure via Cloudflare") }}</p>
-                          <p class="text-muted-foreground text-sm">{{ _("Your team has a Cloudflare connection. /dev/push can create the DNS record automatically — no manual configuration needed.") }}</p>
+                          {% if team.cloudflare_connection.has_tunnel %}
+                            <p class="text-muted-foreground text-sm">{{ _("Your team has a Cloudflare Tunnel. /dev/push will create a CNAME record pointing to the tunnel and configure ingress routing — no manual DNS, no dedicated IP needed.") }}</p>
+                          {% else %}
+                            <p class="text-muted-foreground text-sm">{{ _("Your team has a Cloudflare connection. /dev/push can create the DNS record automatically — no manual configuration needed.") }}</p>
+                          {% endif %}
                           <form
                             class="mt-2"
                             method="post"

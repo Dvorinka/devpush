@@ -2,7 +2,7 @@
   <div class="card-header">
     <h2 class="card-title">{{ _("Cloudflare") }}</h2>
     <p class="card-description">
-      {{ _("Connect a Cloudflare account to automatically manage DNS records for custom domains. No dedicated IP or port-forwarding needed — Cloudflare proxies traffic to your server.") }}
+      {{ _("Connect a Cloudflare account to automatically manage DNS and tunnel traffic. No dedicated IP or port-forwarding needed — Cloudflare Tunnel routes traffic to your server via an outbound connection.") }}
     </p>
   </div>
 
@@ -12,18 +12,40 @@
       <div class="flex items-center gap-x-3 text-sm">
         {% include "icons/check-circle.svg" %}
         <span class="font-medium">{{ _("Connected") }}</span>
-        <span class="text-muted-foreground">— {{ team.cloudflare_connection.account_name }} ({{ team.cloudflare_connection.account_id }})</span>
+        <span class="text-muted-foreground">— {{ team.cloudflare_connection.account_name }}</span>
+        {% if team.cloudflare_connection.auth_method == "oauth" %}
+          <span class="badge-outline">{{ _("OAuth") }}</span>
+        {% else %}
+          <span class="badge-outline">{{ _("API Token") }}</span>
+        {% endif %}
       </div>
 
+      {# Tunnel status #}
+      {% if team.cloudflare_connection.has_tunnel %}
+        <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
+          <div class="flex items-start gap-x-2">
+            {% include "icons/check-circle.svg" %}
+            <div class="flex-1">
+              <p class="font-medium">{{ _("Tunnel active") }}</p>
+              <p class="text-muted-foreground">
+                {{ _("Traffic routes through Cloudflare Tunnel") }}
+                <code class="text-xs">{{ team.cloudflare_connection.tunnel_name }}</code>
+                {{ _("to this server. Custom domains get CNAME records pointing to the tunnel endpoint.") }}
+              </p>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
       <p class="text-sm text-muted-foreground">
-        {{ _("Custom domains assigned to deployments will automatically get their DNS records created via Cloudflare. With Cloudflare proxy enabled, traffic routes through Cloudflare to your server.") }}
+        {{ _("Custom domains assigned to deployments will automatically get DNS records created and tunnel ingress rules configured. Multiple domains and subdomains are supported.") }}
       </p>
 
       <form
         method="post"
         action="{{ rel_url_for('cloudflare_disconnect', team_slug=team.slug) }}"
         hx-post="{{ rel_url_for('cloudflare_disconnect', team_slug=team.slug) }}"
-        hx-confirm="{{ _('Disconnect Cloudflare? DNS records created via Cloudflare will remain but will no longer be managed by /dev/push.') }}"
+        hx-confirm="{{ _('Disconnect Cloudflare? The tunnel will be deleted and the cloudflared container will be stopped. DNS records will remain on Cloudflare but will no longer be managed by /dev/push.') }}"
       >
         <button type="submit" class="btn-destructive">
           {% include "icons/trash-2.svg" %}
@@ -33,13 +55,58 @@
 
     {% else %}
       {# Not connected state #}
+
+      {# OAuth connect (primary) #}
+      {% if cloudflare_oauth_enabled %}
+        <div class="space-y-3">
+          <p class="text-sm">{{ _("Click the button below to connect your Cloudflare account. You'll be redirected to Cloudflare to authorize access.") }}</p>
+          <a
+            href="{{ rel_url_for('cloudflare_oauth_start', team_slug=team.slug) }}"
+            class="btn-primary inline-flex items-center gap-x-2"
+          >
+            {% include "icons/cloud.svg" %}
+            {{ _("Connect Cloudflare") }}
+          </a>
+        </div>
+
+        <div class="relative py-2">
+          <div class="absolute inset-0 flex items-center">
+            <span class="w-full border-t border-border" />
+          </div>
+          <div class="relative flex justify-center text-xs">
+            <span class="bg-card px-2 text-muted-foreground">{{ _("or use an API token") }}</span>
+          </div>
+        </div>
+      {% else %}
+        <div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+          <div class="flex items-start gap-x-2">
+            {% include "icons/info.svg" %}
+            <div class="space-y-1">
+              <p class="font-medium">{{ _("OAuth not configured") }}</p>
+              <p class="text-muted-foreground">
+                {{ _("Cloudflare OAuth is not set up on this instance. Use an API token instead. The admin can configure OAuth by setting CLOUDFLARE_OAUTH_CLIENT_ID and CLOUDFLARE_OAUTH_CLIENT_SECRET in the environment.") }}
+              </p>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      {# API token fallback #}
       <div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
         <div class="flex items-start gap-x-2">
           {% include "icons/info.svg" %}
           <div class="space-y-1">
-            <p class="font-medium">{{ _("Not connected") }}</p>
+            <p class="font-medium">{{ _("API token permissions") }}</p>
             <p class="text-muted-foreground">
-              {{ _("Create a Cloudflare API token with Zone:DNS:Edit and Zone:Zone:Read permissions, then paste it below.") }}
+              {{ _("Create a token with these permissions:") }}
+            </p>
+            <ul class="list-disc list-inside text-muted-foreground space-y-0.5">
+              <li>{{ _("Zone — DNS — Edit") }}</li>
+              <li>{{ _("Zone — Zone — Read") }}</li>
+              <li>{{ _("Account — Tunnel — Edit") }}</li>
+              <li>{{ _("Account — Account Settings — Read") }}</li>
+            </ul>
+            <p class="text-muted-foreground">
               <a href="https://developers.cloudflare.com/fundamentals/api/get-started/create-token/" target="_blank" class="link">
                 {{ _("Learn how to create a token") }}
               </a>
@@ -50,7 +117,7 @@
 
       <form
         method="post"
-        action="{{ rel_url_for('cloudflare_connect', team_slug=team.slug) }}"
+        action="{{ rel_url_for('cloudflare_connect_token', team_slug=team.slug) }}"
         class="space-y-3"
       >
         <div class="space-y-1">
@@ -65,9 +132,9 @@
           />
         </div>
 
-        <button type="submit" class="btn-primary">
+        <button type="submit" class="btn-outline">
           {% include "icons/cloud.svg" %}
-          {{ _("Connect Cloudflare") }}
+          {{ _("Connect via API Token") }}
         </button>
       </form>
 

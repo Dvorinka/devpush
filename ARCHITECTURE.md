@@ -89,6 +89,7 @@ Notes:
 
 - Runner containers write logs locally; Alloy tails those files and ships them to Loki. The app queries Loki to stream build/runtime logs to clients (SSE).
 - Traefik routes both the app and user deployments. Dynamic file configuration is generated for aliases and custom domains.
+- When Cloudflare Tunnel is active, traffic flows: User → Cloudflare edge → Tunnel → cloudflared container → Traefik → deployment. No public IP needed.
 
 ## Components
 
@@ -223,7 +224,7 @@ Notes:
 - Rate limiting: Redis-based sliding window rate limiter middleware (configurable via RATE_LIMIT_* env vars). Exempts health checks and static assets.
 - TLS: ACME via Traefik; DISABLE_TLS option for reverse proxy setups (Cloudflare Zero Trust, external LB).
 - SSO/OIDC: generic OIDC provider support for enterprise identity providers.
-- Cloudflare DNS: team-level Cloudflare API connection for automated DNS management. Custom domains get CNAME/A records created via Cloudflare API — no dedicated IP or port-forwarding needed. Cloudflare proxy (orange cloud) routes traffic through Cloudflare to the server.
+- Cloudflare DNS + Tunnel: team-level Cloudflare connection via OAuth (click button) or API token (fallback). Cloudflare Tunnel (cloudflared) creates outbound connections to Cloudflare's network — no public IP or port-forwarding needed. Custom domains get CNAME records pointing to `<tunnel-id>.cfargotunnel.com`. Tunnel ingress routes all hostnames to Traefik, which handles internal routing to deployment containers. Multiple domains and subdomains supported. OAuth tokens are encrypted at rest and auto-refreshed.
 
 ## Scaling
 

@@ -348,11 +348,18 @@ class GitlabConnection(Base):
 
 
 class CloudflareConnection(Base):
-    """Team-level Cloudflare API connection for automated DNS management.
+    """Team-level Cloudflare connection for DNS + Tunnel management.
 
-    Stores an encrypted API token. Used to automatically create CNAME/A
-    records when assigning custom domains to deployments, so users don't
-    need manual DNS configuration or a dedicated IP address.
+    Supports two auth methods:
+    - OAuth: user clicks "Connect Cloudflare", authenticates on CF site.
+      We store access + refresh tokens and refresh as needed.
+    - API token: user pastes a scoped token manually (fallback).
+
+    When connected, a Cloudflare Tunnel is created automatically. The
+    tunnel lets traffic reach the server without a public IP — cloudflared
+    makes outbound connections to Cloudflare's network. Custom domains get
+    CNAME records pointing to the tunnel endpoint, and tunnel ingress
+    rules route all hostnames to Traefik, which handles internal routing.
     """
 
     __tablename__: str = "cloudflare_connection"
@@ -361,7 +368,22 @@ class CloudflareConnection(Base):
     team_id: Mapped[str] = mapped_column(ForeignKey("team.id"), index=True)
     account_id: Mapped[str] = mapped_column(String(64), nullable=False)
     account_name: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    auth_method: Mapped[str] = mapped_column(
+        SQLAEnum("oauth", "api_token", name="cloudflare_auth_method"),
+        nullable=False,
+        default="api_token",
+    )
     _api_token: Mapped[str] = mapped_column("api_token", String(2048), nullable=False)
+    _oauth_refresh_token: Mapped[str | None] = mapped_column(
+        "oauth_refresh_token", String(2048), nullable=True
+    )
+    oauth_expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    tunnel_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    tunnel_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    _tunnel_token: Mapped[str | None] = mapped_column(
+        "tunnel_token", String(4096), nullable=True
+    )
+    tunnel_container_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("user.id", use_alter=True, ondelete="SET NULL"), nullable=True
     )
@@ -387,9 +409,43 @@ class CloudflareConnection(Base):
         fernet = get_fernet()
         self._api_token = fernet.encrypt(value.encode()).decode()
 
+    @property
+    def oauth_refresh_token(self) -> str | None:
+        if not self._oauth_refresh_token:
+            return None
+        fernet = get_fernet()
+        return fernet.decrypt(self._oauth_refresh_token.encode()).decode()
+
+    @oauth_refresh_token.setter
+    def oauth_refresh_token(self, value: str | None):
+        if not value:
+            self._oauth_refresh_token = None
+            return
+        fernet = get_fernet()
+        self._oauth_refresh_token = fernet.encrypt(value.encode()).decode()
+
+    @property
+    def tunnel_token(self) -> str | None:
+        if not self._tunnel_token:
+            return None
+        fernet = get_fernet()
+        return fernet.decrypt(self._tunnel_token.encode()).decode()
+
+    @tunnel_token.setter
+    def tunnel_token(self, value: str | None):
+        if not value:
+            self._tunnel_token = None
+            return
+        fernet = get_fernet()
+        self._tunnel_token = fernet.encrypt(value.encode()).decode()
+
+    @property
+    def has_tunnel(self) -> bool:
+        return bool(self.tunnel_id and self.tunnel_token)
+
     @override
     def __repr__(self):
-        return f"<CloudflareConnection team={self.team_id} account={self.account_name}>"
+        return f"<CloudflareConnection team={self.team_id} account={self.account_name} tunnel={self.tunnel_id}>"
 
 
 class GithubInstallation(Base):
