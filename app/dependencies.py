@@ -189,6 +189,7 @@ async def get_current_user(
         else:
             return None
     _refresh_auth_token(request, settings, user_id, expires_at)
+
     return user
 
 
@@ -566,15 +567,12 @@ def TemplateResponse(
     media_type: str | None = None,
     background: BackgroundTask | None = None,
 ):
-    if request.headers.get("HX-Request"):
-        """Render template wrapped in fragment layout for HTMX"""
-        context = context or {}
+    context = context or {}
 
-        # Render the fragment template first
+    if request.headers.get("HX-Request"):
         template = templates.get_template(name)
         content = template.render(request=request, is_fragment=True, **context)
 
-        # Return wrapped in fragment layout
         return templates.TemplateResponse(
             request=request,
             name="layouts/fragment.html",
@@ -585,11 +583,10 @@ def TemplateResponse(
             background=background,
         )
     else:
-        """Regular template response"""
         return templates.TemplateResponse(
             request=request,
             name=name,
-            context=context or {},
+            context=context,
             status_code=status_code,
             headers=headers,
             media_type=media_type,
