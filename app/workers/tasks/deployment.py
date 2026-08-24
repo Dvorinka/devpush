@@ -141,6 +141,34 @@ async def start_deployment(ctx, deployment_id: str):
                     deployment, db, settings
                 )
 
+                # Add dependency cache volumes per project
+                cache_volume_name = f"devpush-cache-{deployment.project_id[:12]}"
+                try:
+                    try:
+                        await docker_client.volumes.create(
+                            {
+                                "Name": cache_volume_name,
+                                "Labels": {
+                                    "devpush.project_id": deployment.project_id,
+                                    "devpush.cache": "dependencies",
+                                },
+                            }
+                        )
+                    except aiodocker.DockerError:
+                        pass
+                    cache_paths = [
+                        "/root/.npm",
+                        "/root/.cache/pip",
+                        "/root/.bun/install/cache",
+                        "/go/pkg/mod",
+                        "/root/.composer/cache",
+                        "/root/.cargo/registry",
+                    ]
+                    for cache_path in cache_paths:
+                        mounts.append(f"{cache_volume_name}:{cache_path}")
+                except Exception as e:
+                    logger.warning(f"{log_prefix} Failed to setup cache volume: {e}")
+
                 # Prepare commands
                 commands = []
 
