@@ -24,6 +24,13 @@ deployment_probe_state = {}  # deployment_id -> {"container": container_obj, "pr
 WORKSPACE_NETWORK_PREFIX = "devpush_workspace_"
 
 
+def _deployment_port(deployment: Deployment) -> int:
+    try:
+        return int((deployment.config or {}).get("port") or 8000)
+    except (ValueError, TypeError):
+        return 8000
+
+
 async def _http_probe(ip: str, port: int, timeout: float = 5) -> bool:
     """Check if the app responds to HTTP requests."""
     try:
@@ -100,7 +107,7 @@ async def _check_status(
                 "fail_deployment",
                 deployment.id,
                 "deploy",
-                "Timed out waiting for app to respond on port 8000. Ensure your app starts an HTTP server on this port.",
+                f"Timed out waiting for app to respond on port {_deployment_port(deployment)}. Ensure your app starts an HTTP server on the configured port.",
             )
             logger.warning(f"{log_prefix} Deployment timed out; failure job enqueued.")
             await _cleanup_deployment(deployment.id)
@@ -169,7 +176,9 @@ async def _check_status(
             if not container_ip:
                 # LEGACY(network): fallback for deployments created before edge/workspace networks.
                 container_ip = networks.get("devpush_runner", {}).get("IPAddress")
-            if container_ip and await _http_probe(container_ip, 8000):
+            if container_ip and await _http_probe(
+                container_ip, _deployment_port(deployment)
+            ):
                 await DeploymentService.update_status(
                     db,
                     deployment,

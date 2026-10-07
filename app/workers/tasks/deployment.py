@@ -315,12 +315,15 @@ async def start_deployment(ctx, deployment_id: str):
                         "devpush.workspace_id": deployment.project.team_id,
                     },
                 )
+                app_port = int(
+                    (deployment.config or {}).get("port") or 8000
+                )
                 labels = {
                     "traefik.enable": "true",
                     f"traefik.http.routers.{router}.rule": f"Host(`{deployment.slug}.{settings.deploy_domain}`)",
                     f"traefik.http.routers.{router}.service": f"{router}@docker",
                     f"traefik.http.routers.{router}.priority": "10",
-                    f"traefik.http.services.{router}.loadbalancer.server.port": "8000",
+                    f"traefik.http.services.{router}.loadbalancer.server.port": str(app_port),
                     "traefik.docker.network": edge_network_name,
                     "devpush.deployment_id": deployment.id,
                     "devpush.project_id": deployment.project_id,

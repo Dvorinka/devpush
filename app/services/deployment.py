@@ -140,6 +140,7 @@ class DeploymentService:
             "DEVPUSH_GIT_COMMIT_SHA": deployment.commit_sha,
             "PUID": str(settings.service_uid),
             "PGID": str(settings.service_gid),
+            "PORT": str((deployment.config or {}).get("port") or 8000),
         }
 
         if settings.server_ip:

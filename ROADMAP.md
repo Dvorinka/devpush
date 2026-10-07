@@ -4,6 +4,8 @@
 - [x] **Storage**: Persistent storage (volumes) per project/environment. Support 3rd party storage (S3, R2, Cloudinary).
 - [x] **Monitoring**: Prometheus metrics endpoint (/metrics) with HTTP request counters, duration histograms, deployment counters. Prometheus container in compose stack with 30-day retention.
 - [x] **Reconciliation UI**: Surface `computed_status` (from PR #57 observed-state tracking) in the deployment UI. Manual reconcile button in deployment header.
+- [x] **Configurable app port**: `config.port` (default 8000) drives the Traefik load-balancer port, monitor readiness probe, and `PORT` env var. Editable in project build settings and via presets.
+- [x] **Next.js preset**: Detection via `next.config.*` or `"next"` in package.json; `next start` bound to the configured port.
 
 ## Next
 

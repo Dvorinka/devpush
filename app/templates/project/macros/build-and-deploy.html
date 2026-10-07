@@ -62,6 +62,7 @@
       applyValue($refs.buildCommandInput, preset?.config?.build_command);
       applyValue($refs.preDeployCommandInput, preset?.config?.pre_deploy_command);
       applyValue($refs.startCommandInput, preset?.config?.start_command);
+      applyValue($refs.portInput, preset?.config?.port);
     },
   }"
   x-init="
@@ -203,7 +204,26 @@
       <p class="text-sm text-destructive">{{ error }}</p>
     {% endfor %}
     <p class="text-sm text-muted-foreground">
-      {{ _('Start the app (must listen on <code>0.0.0.0:8000</code>).') | safe }}
+      {{ _('Start the app (must listen on <code>0.0.0.0</code> at the configured port).') | safe }}
+    </p>
+  </div>
+
+  {# PORT #}
+  <div class="space-y-3">
+    {{ form.port.label() }}
+    <div class="relative">
+      {{ form.port(
+        id=False,
+        class="w-full font-mono text-[13px]",
+        placeholder="8000",
+        **{'x-ref': 'portInput'}
+      ) }}
+    </div>
+    {% for error in form.port.errors %}
+      <p class="text-sm text-destructive">{{ error }}</p>
+    {% endfor %}
+    <p class="text-sm text-muted-foreground">
+      {{ _('Port the app listens on. Defaults to 8000. Available to the app as the PORT env var.') }}
     </p>
   </div>
 

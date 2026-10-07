@@ -164,6 +164,42 @@
       }
     },
     {
+      "slug": "nextjs",
+      "name": "Next.js",
+      "category": "Node.js",
+      "config": {
+        "runner": "node-20",
+        "build_command": "npm install && npm run build",
+        "pre_deploy_command": "",
+        "start_command": "npx next start -H 0.0.0.0 -p ${PORT:-8000}",
+        "port": 8000,
+        "detection": {
+          "priority": 110,
+          "any_files": [
+            "next.config.js",
+            "next.config.mjs",
+            "next.config.ts",
+            "next.config.cjs",
+            "*/next.config.js",
+            "*/next.config.mjs",
+            "*/next.config.ts"
+          ],
+          "variants": [
+            {
+              "priority": 120,
+              "all_files": [
+                "package.json"
+              ],
+              "package_check": "\"next\"",
+              "config": {}
+            }
+          ]
+        },
+        "logo": "<svg class=\"size-4\" viewBox=\"0 0 24 24\" fill=\"currentColor\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M24 22.525H0l12-21.05 12 21.05z\"/></svg>",
+        "beta": true
+      }
+    },
+    {
       "slug": "nodejs",
       "name": "Node.js",
       "category": "Node.js",

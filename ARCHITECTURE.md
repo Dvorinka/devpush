@@ -112,7 +112,7 @@ Notes:
 
 #### Monitor
 
-- Polls running deployments every ~2s, probes port 8000 over `devpush_runner` network.
+- Polls running deployments every ~2s, probes the configured app port (`config.port`, default 8000) over the workspace or `devpush_runner` network.
 - On success enqueues `finalize_deployment`; on failure enqueues `fail_deployment`; cancellations enqueue `delete_container` to clean up runners after a grace.
 - File: `app/workers/monitor.py`.
 
@@ -154,7 +154,7 @@ Notes:
   - Manual: user selects commit/env -> create DB record -> enqueue `start_deployment`.
 
 2) `start_deployment`
-  - Create runner container (language image, env vars, resource limits, Traefik labels; Alloy tails container logs).
+  - Create runner container (language image, env vars, resource limits, Traefik labels; Alloy tails container logs). App port is configurable via `config.port` (default 8000) and exposed to the app as `PORT`.
   - Mount per-project dependency cache volume (npm, pip, bun, go mod, composer, cargo).
   - Inside container: clone repo at commit, run optional build/pre‑deploy commands, then start app.
   - Advanced options: override_image (skip runner, use external image), dockerfile_path (build from Dockerfile), entrypoint (override start command).

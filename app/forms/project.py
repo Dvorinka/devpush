@@ -19,6 +19,7 @@ from wtforms.validators import (
     Length,
     Regexp,
     Optional,
+    NumberRange,
 )
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -427,6 +428,13 @@ class ProjectBuildAndDeployForm(StarletteForm):
     start_command = StringField(
         _l("Start command"), validators=[DataRequired(), Length(min=1)]
     )
+    port = IntegerField(
+        _l("Port"),
+        validators=[Optional(), NumberRange(min=1, max=65535)],
+        description=_l(
+            "Port the app listens on (default: 8000). Exposed as PORT env var."
+        ),
+    )
     override_image = StringField(
         _l("Override image"),
         validators=[Optional(), Length(max=512)],
@@ -576,6 +584,13 @@ class ProjectCreateForm(StarletteForm):
         _l("Dockerfile path"),
         validators=[Optional(), Length(max=255)],
         description=_l("Build from a Dockerfile in the repo"),
+    )
+    port = IntegerField(
+        _l("Port"),
+        validators=[Optional(), NumberRange(min=1, max=65535)],
+        description=_l(
+            "Port the app listens on (default: 8000). Exposed as PORT env var."
+        ),
     )
     entrypoint = StringField(
         _l("Entrypoint override"),
